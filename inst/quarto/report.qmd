@@ -73,13 +73,11 @@ if (config$scope %in% c("pilotierung", "haupttest_struktur", "bericht")) {
     }
   }
   performance_text <- performance_text[start:length(performance_text)]
-  cat("\n\n{{< pagebreak >}}\n\n")
+  cat("\n\n")
 }
 cat(knitr::knit_child(text = performance_text,
                       envir = environment(), quiet = TRUE), sep = "\n")
 ```
-
-{{< pagebreak >}}
 
 {{< include archive/texts/leistung_methoden.qmd >}}
 

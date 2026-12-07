@@ -42,6 +42,7 @@ reference:
     contents:
       - example_report
       - example_leistung_input
+      - booklet_slots_from_design
       - report_conventions
       - report_editorial
       - validate_report_input

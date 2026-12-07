@@ -1,8 +1,8 @@
 Die Testaufgaben wurden zunächst zu
 `r results$design$totals$n_blocks` Blöcken zusammengefasst und anschließend
-verschiedenen Testheften zugewiesen, sodass einzelne Schülerinnen und Schüler
+verschiedenen Testversionen zugewiesen, sodass einzelne Schülerinnen und Schüler
 nur Teilmengen des gesamten Itempools bearbeiteten. Insgesamt kamen
-`r results$design$totals$n_booklets` Testhefte zum Einsatz.
+`r results$design$totals$n_booklets` Testversionen zum Einsatz.
 
 ```{r}
 #| label: pilotierung_design_aufbau
@@ -15,10 +15,13 @@ cat(eatTechReport:::report_design_structure_text(results$design, config), "\n\n"
 #| label: pilotierung_design_hefttabellen
 #| results: asis
 design_parts <- eatTechReport:::study_design_tables(results$design)
+assignments <- vapply(design_parts, function(part) part$rule$assignment_description, character(1))
+shared_assignment <- length(unique(assignments)) == 1L
+if (shared_assignment) cat("\n\n", value(assignments[1L]), "\n\n", sep = "")
 for (i in seq_along(design_parts)) {
   part <- design_parts[[i]]
   rule <- part$rule
-  cat("\n\n", value(rule$assignment_description), "\n\n", sep = "")
+  if (!shared_assignment) cat("\n\n", value(rule$assignment_description), "\n\n", sep = "")
   for (j in seq_along(part$parts)) {
     id <- paste0("tbl-pilotierung-design-", i, "-", j)
     continuation <- if (length(part$parts) > 1L) paste0(" (Teil ", value(j), " von ", value(length(part$parts)), ")") else ""

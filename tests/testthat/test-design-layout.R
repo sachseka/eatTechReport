@@ -2,7 +2,7 @@ design_layout_fixture <- function() {
   cell <- function(label, style) paste0('<w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/>',
     '<w:shd w:fill="FFFF00"/></w:tcPr><w:p><w:r><w:rPr><w:rStyle w:val="',
     style, '"/></w:rPr><w:t>', label, '</w:t></w:r></w:p></w:tc>')
-  headers <- c("Testheft", "Block 1", "Pause", "Block 2")
+  headers <- c("Testversion", "Block 1", "Pause", "Block 2")
   header_styles <- c("EatDesignHeader", "EatDesignHeader", "EatDesignPauseHeader", "EatDesignHeader")
   contents <- c("H1", "A", " ", "Link B")
   styles <- c("EatDesignBooklet", "EatDesignBlock", "EatDesignPause", "EatDesignNorming")

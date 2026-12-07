@@ -1,3 +1,26 @@
+# eatTechReport 0.0.2
+
+* Use `booklet_slots_from_design()` to turn an eatPrepTBA design export and a
+  table of testlet roles and durations into the ordered positions for each
+  test version. The realistic German listening example includes versions with
+  two and three blocks.
+* Distinguish registrations, participants with usable data and persons included
+  in the analysis. An optional `participation_status` field identifies
+  registrations with only missing responses or a complete technical failure.
+  Supply `condition_exclusions` to report how many participants were excluded
+  for substantially altered testing conditions and why.
+* Cite the revised 2022 educational standards by subject. For custom analysis
+  chapters, `report_editorial()` can now record which items the coding
+  agreement covers, the calibration model, the treatment of norming items
+  and the software used for recoding and DIF analyses.
+* Document an optional study-specific target range for item solution
+  proportions via the `p_correct_range` argument of `report_conventions()`.
+  The report explains the interpretation of Infit values below 1 and
+  how a confidence interval conveys uncertainty in an individual score.
+* Identify the competence areas in German main-test task table captions.
+  Link performance summaries to the numbered figures, keep pilot-study
+  subsections in the text flow and add space after table and figure notes.
+
 # eatTechReport 0.0.1
 
 * Add validated editorial inputs for study-specific text, coding summaries and

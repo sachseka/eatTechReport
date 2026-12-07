@@ -81,7 +81,7 @@ report_transformation_markdown <- function(results, config) {
 # The local editorial bibliography requests the sources cited in chapters 1/2;
 # the bundled original text only cites the recommendation on school feedback.
 report_software_year <- function(config, software) {
-  choices <- c("testcenter", "kodierbox", "eatpreptba", "tam")
+  choices <- c("testcenter", "kodierbox", "eatpreptba", "tam", "r")
   if (!is.character(software) || length(software) != 1L || !software %in% choices) {
     stop("Unbekannte Softwarequelle.", call. = FALSE)
   }
@@ -102,7 +102,7 @@ report_software_year <- function(config, software) {
 report_software_citation <- function(config, software) {
   year <- report_software_year(config, software)
   author <- switch(software, testcenter = "IQB", kodierbox = "IQB",
-                   eatpreptba = "Franikowski et al.", tam = "Robitzsch et al.")
+                   eatpreptba = "Franikowski et al.", tam = "Robitzsch et al.", r = "R Core Team")
   paste0(author, ", ", year)
 }
 
@@ -111,6 +111,9 @@ report_software_bibliography <- function(config) {
   # years and versions refer to the upstream analysis, not this R session.
   year <- function(software) report_software_year(config, software)
   version <- function(software) report_editorial_value(config, paste0(software, "_version"))
+  r_release <- if (is.null(config$editorial$r_version) && !is.null(config$editorial$software_description)) {
+    paste0(". Dokumentierter Softwarestand: ", report_editorial_value(config, "software_description"))
+  } else paste0(" (Version ", version("r"), ")")
   c(
     paste0("Institut zur Qualit\u00e4tsentwicklung im Bildungswesen (IQB). (", year("testcenter"),
       "). *IQB-Testcenter* (Version ", version("testcenter"), ") [Computer software]. ",
@@ -118,13 +121,22 @@ report_software_bibliography <- function(config) {
     paste0("Institut zur Qualit\u00e4tsentwicklung im Bildungswesen (IQB). (", year("kodierbox"),
       "). *IQB-Kodierbox* (Version ", version("kodierbox"), ") [Computer software]. ",
       "GitHub. [Software-Repository](https://github.com/iqb-berlin/coding-box)."),
-    paste0("Franikowski, P., Sachse, K. A., Sch\u00e4fer, J. & Schumann, K. (", year("eatpreptba"),
+    if (!identical(config$editorial$recoding_tools, "kodierbox")) paste0(
+      "Franikowski, P., Sachse, K. A., Sch\u00e4fer, J. & Schumann, K. (", year("eatpreptba"),
       "). *eatPrepTBA: Prepare IQB Technology Based Assessment (TBA)* ",
       "(Version ", version("eatpreptba"), ") [R-Paket]. ",
       "[Software und Zitation](https://iqb-research.github.io/eatPrepTBA/authors.html)."),
     paste0("Robitzsch, A., Kiefer, T. & Wu, M. (", year("tam"),
       "). *TAM: Test Analysis Modules* (Version ", version("tam"), ") [R-Paket]. ",
-      "[Software und Zitation](https://doi.org/10.32614/CRAN.package.TAM).")
+      "[Software und Zitation](https://doi.org/10.32614/CRAN.package.TAM)."),
+    paste0("R Core Team. (", year("r"),
+      "). *R: A language and environment for statistical computing*", r_release,
+      " [Computer software]. R Foundation for Statistical Computing. ",
+      "[R Project](https://www.R-project.org/)."),
+    if (isTRUE(config$editorial$conquest2_dif)) paste0(
+      "Wu, M. L., Adams, R. J., Wilson, M. R. & Haldane, S. A. (2007). ",
+      "*ACER ConQuest Version 2.0: Generalised Item Response Modelling Software*. ",
+      "Australian Council for Educational Research. [Softwarehandbuch](https://research.acer.edu.au/measurement/7/).")
   )
 }
 
@@ -132,11 +144,22 @@ report_completion_bibliography <- function(config, include_background = FALSE) {
   entries <- c(kmk2012 = paste0(
     "KMK (2012). *Vereinbarung zur Weiterentwicklung von VERA.* ",
     "Beschluss der Kultusministerkonferenz vom 08.03.2012."))
+  if (isTRUE(config$editorial$revised_standards_2022) ||
+      (include_background && identical(config$report$subject, "ma"))) {
+    maths <- identical(config$report$subject, "ma")
+    entries <- c(entries, kmk2022 = paste0(
+      "KMK (2022). *Bildungsstandards f\u00fcr das Fach ",
+      if (maths) "Mathematik" else "Deutsch", ". Primarbereich.* ",
+      "Beschluss der Kultusministerkonferenz vom 15.10.2004 in der Fassung vom 23.06.2022. ",
+      "[Bildungsstandards](https://www.kmk.org/fileadmin/Dateien/veroeffentlichungen_beschluesse/",
+      "2022/2022_06_23-Bista-Primarbereich-", if (maths) "Mathe" else "Deutsch", ".pdf)."))
+  }
   if (include_background) {
     entries <- c(entries, report_software_bibliography(config),
       cohen1960 = paste0("Cohen, J. (1960). A coefficient of agreement for nominal scales. ",
                          "*Educational and Psychological Measurement, 20*(1), 37\u201346."),
-      loyd1980 = paste0("Loyd, B. H. & Hoover, H. D. (1980). Vertical equating using the Rasch model. ",
+      loyd1980 = if (!isTRUE(config$editorial$fixed_anchor_calibration))
+        paste0("Loyd, B. H. & Hoover, H. D. (1980). Vertical equating using the Rasch model. ",
                         "*Journal of Educational Measurement, 17*, 179\u2013193."))
     if (identical(config$report$subject, "de")) {
       entries <- c(entries, kmk2005 = paste0("KMK (2005). *Bildungsstandards im Fach Deutsch ",
@@ -152,9 +175,6 @@ report_completion_bibliography <- function(config, include_background = FALSE) {
         "2011 \u00fcberarbeiteter Entwurf, Version vom 13. Februar 2013."))
     } else {
       entries <- c(entries,
-        kmk2022 = paste0("KMK (2022). *Bildungsstandards f\u00fcr das Fach Mathematik. Primarbereich.* ",
-          "Beschluss der Kultusministerkonferenz vom 15.10.2004 in der Fassung vom 23.06.2022. ",
-          "[Bildungsstandards](https://www.kmk.org/fileadmin/Dateien/veroeffentlichungen_beschluesse/2022/2022_06_23-Bista-Primarbereich-Mathe.pdf)."),
         # Primary sources: University of Minnesota publisher archive (1984),
         # https://conservancy.umn.edu/bitstreams/632e9a81-983f-4a8f-89c3-80105dbe74b9/download
         # and Wiley https://doi.org/10.1111/j.1745-3984.1993.tb00423.x (1993).

@@ -9,8 +9,10 @@ Die begrenzte Testzeit erlaubt nur eine Auswahl von Aufgaben. Insbesondere
 individuelle Punktwerte und Kompetenzstufenzuordnungen sind deshalb mit
 Messunsicherheit verbunden. Soweit geeignete Unsicherheitsmaße vorliegen,
 sollen sie zusammen mit den Punktschätzungen berichtet und verständlich
-erläutert werden. Ein einzelner Testwert allein bietet keine hinreichende
-Grundlage für eine umfassende Beurteilung der individuellen Leistung.
+erläutert werden. Ein Vertrauensintervall zeigt, wie genau sich der
+Kompetenzwert eines einzelnen Kindes schätzen lässt. Ein einzelner Testwert
+allein bietet keine hinreichende Grundlage für eine umfassende Beurteilung
+der individuellen Leistung.
 
 Für die pädagogische Interpretation sind weitere Informationen aus dem
 Unterricht heranzuziehen, beispielsweise Klassenarbeiten, mündliche Leistungen

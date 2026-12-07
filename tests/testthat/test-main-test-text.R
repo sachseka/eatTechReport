@@ -62,11 +62,13 @@ test_that("main-test Quarto blocks render separate captions and escape user labe
                           package = "eatTechReport")
   source <- unlist(lapply(sources, readLines, encoding = "UTF-8"), use.names = FALSE)
   rendered <- render_main_test_blocks(source, config, main_test_text_fixture())
-  expect_match(rendered, "# Informationen zur Hauptstudie 2027", fixed = TRUE)
+  expect_match(rendered, "# Informationen zum Haupttest 2027", fixed = TRUE)
   expect_match(rendered, "{#haupttest_auswahl}", fixed = TRUE)
   expect_match(rendered, "{#haupttest_module}", fixed = TRUE)
   expect_match(rendered, "{#tbl-haupttest-aufgabenmatrix-1}", fixed = TRUE)
-  expect_match(rendered, "Aufgaben im VERA-3-2027-Basismodul und in den Erg\u00e4nzungsmodulen", fixed = TRUE)
+  expect_match(rendered, "Aufgaben in den Testmodulen f\u00fcr VERA-3-2027 (Lesen).", fixed = TRUE)
+  expect_match(rendered, "Aufgaben in den Testmodulen f\u00fcr VERA-3-2027 (Lesen, Zuh\u00f6ren).", fixed = TRUE)
+  expect_false(grepl("Teil 1 von", rendered, fixed = TRUE))
   expect_match(rendered, "Zusatz &#124; B", fixed = TRUE)
   expect_match(rendered, "H\u00f6ren \\[A\\]", fixed = TRUE)
   expect_false(grepl("tbl-haupttest-module|## Aufbau der Testmodule", rendered))
@@ -81,6 +83,24 @@ test_that("main-test Quarto blocks render separate captions and escape user labe
   rendered <- render_main_test_blocks(source, config, fixture)
   expect_match(rendered, "Aufgaben in den Testmodulen f\u00fcr VERA-3-2027", fixed = TRUE)
   expect_false(grepl("Aufgaben im VERA-3-2027-Basismodul", rendered, fixed = TRUE))
+})
+
+test_that("task captions use configured domains and retain the mathematics base-module title", {
+  input <- example_report("v3_ma_mg_ms", scope = "haupttest_struktur")
+  config <- input$config
+  main_test <- summarise_report_input(input)$main_test
+  parts <- main_test_task_matrices(main_test, config = config)
+  expect_length(parts, 1L)
+  expect_match(main_test_task_matrix_caption(parts[[1L]], config, 1L),
+               "Basismodul und in den Erg\u00e4nzungsmodulen", fixed = TRUE)
+  config$domains$label[config$domains$domain_id == "MG"] <- "Messung [neu]"
+  single_modules <- main_test_task_matrices(main_test, max_modules = 1L, config = config)
+  measurement <- which(vapply(single_modules, function(part) identical(part$domain_ids, "MG"),
+                              logical(1)))[1L]
+  caption <- main_test_task_matrix_caption(single_modules[[measurement]], config, length(single_modules))
+  expect_match(caption, "Messung \\[neu\\]", fixed = TRUE)
+  expect_match(caption, 'custom-style="EatSimulatedValue"', fixed = TRUE)
+  expect_false(grepl("Teil", caption, fixed = TRUE))
 })
 
 test_that("the joint task matrix aligns positions rather than task identities", {

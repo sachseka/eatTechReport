@@ -115,8 +115,24 @@ main_test_task_matrices <- function(main_test, max_modules = 5L, config = NULL) 
     }
     names(table) <- c("Position", labels)
     list(module_ids = selected$module_id, module_types = selected$module_type,
+         domain_ids = unique(tasks$domain_id),
          labels = selected$label, table = table)
   })
+}
+
+main_test_task_matrix_caption <- function(part, config, n_parts) {
+  year <- report_text_value(config$report$main_year, config)
+  types <- part$module_types
+  if (sum(types == "base") == 1L && sum(types == "supplement") > 0L &&
+      all(types %in% c("base", "supplement"))) {
+    caption <- paste0("Aufgaben im VERA-3-", year, "-Basismodul und ",
+      if (sum(types == "supplement") == 1L) "im Erg\u00e4nzungsmodul" else "in den Erg\u00e4nzungsmodulen")
+  } else caption <- paste0("Aufgaben in den Testmodulen f\u00fcr VERA-3-", year)
+  if (config$report$subject == "de" || n_parts > 1L) {
+    domains <- config$domains$label[config$domains$domain_id %in% part$domain_ids]
+    caption <- paste0(caption, " (", paste(report_text_value(domains, config), collapse = ", "), ")")
+  }
+  caption
 }
 
 main_test_task_matrix_markdown <- function(part) {

@@ -39,19 +39,13 @@ for (figure in item_figures$modules) {
 #| results: asis
 cat(eatTechReport:::main_test_task_count_text(results$main_test, config), "\n\n", sep = "")
 task_matrices <- eatTechReport:::main_test_task_matrices(results$main_test, config = config)
-module_types <- results$main_test$modules$module_type
-matrix_caption <- if (sum(module_types == "base") == 1L &&
-    any(module_types == "supplement") && all(module_types %in% c("base", "supplement"))) {
-  paste0("Aufgaben im VERA-3-", value(config$report$main_year),
-         "-Basismodul und in den Ergänzungsmodulen")
-} else paste0("Aufgaben in den Testmodulen für VERA-3-", value(config$report$main_year))
 for (i in seq_along(task_matrices)) {
   part <- task_matrices[[i]]
   table_id <- paste0("tbl-haupttest-aufgabenmatrix-", i)
-  continuation <- if (length(task_matrices) > 1L) paste0(" (Teil ", value(i), " von ", value(length(task_matrices)), ")") else ""
+  caption <- eatTechReport:::main_test_task_matrix_caption(part, config, length(task_matrices))
   cat("\n\n@", table_id, " enthält die Aufgaben der einzelnen Testmodule in ihrer ",
       "Bearbeitungsreihenfolge.\n\n", sep = "")
-  cat("Table: ", matrix_caption, continuation, ". {#", table_id, "}\n\n", sep = "")
+  cat("Table: ", caption, ". {#", table_id, "}\n\n", sep = "")
   cat(eatTechReport:::main_test_task_matrix_markdown(part))
   notes <- paste0(value(names(part$table)[-1L]), " = ", value(part$labels))
   cat("\n\n::: {custom-style=\"ReportTableNote\"}\n\n*Anmerkungen.* ", paste(notes, collapse = "; "),

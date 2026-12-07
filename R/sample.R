@@ -64,8 +64,10 @@ validate_sample_data <- function(sample, input) {
   fields <- c("states", "classes", "persons", "response_counts",
               "response_definition", "characteristics")
   if (!is.list(sample) || is.data.frame(sample) || is.null(names(sample)) ||
-      anyDuplicated(names(sample)) || !setequal(names(sample), fields)) {
-    fail(paste0("data$sample erwartet genau: ", paste(fields, collapse = ", "), "."))
+      anyDuplicated(names(sample)) || !all(fields %in% names(sample)) ||
+      any(!names(sample) %in% c(fields, "condition_exclusions"))) {
+    fail(paste0("data$sample erwartet: ", paste(fields, collapse = ", "),
+                "; optional condition_exclusions."))
   }
   table <- function(x, expected, label, allow_empty = FALSE) {
     if (!is.data.frame(x) || anyDuplicated(names(x)) || !setequal(names(x), expected) ||
@@ -100,18 +102,39 @@ validate_sample_data <- function(sample, input) {
       fail(paste0("classes$", field, " muss vollstaendig TRUE oder FALSE sein."))
     }
   }
-  table(sample$persons, c("person_id", "class_id"), "sample$persons")
+  person_fields <- c("person_id", "class_id")
+  if ("participation_status" %in% names(sample$persons)) {
+    person_fields <- c(person_fields, "participation_status")
+    status <- sample$persons$participation_status
+    if (!is.character(status) || !is.null(dim(status)) ||
+        any(!status %in% c("usable", "only_missing", "technical_failure"))) {
+      fail("persons$participation_status erwartet usable, only_missing oder technical_failure.")
+    }
+  }
+  table(sample$persons, person_fields, "sample$persons")
   strings(sample$persons$person_id, "persons$person_id", TRUE)
   strings(sample$persons$class_id, "persons$class_id")
   if (any(!sample$persons$class_id %in% sample$classes$class_id)) {
     fail("persons$class_id enthaelt nicht in classes deklarierte Klassen.")
   }
-  person_classes <- match(sample$persons$class_id, sample$classes$class_id)
+  participants <- sample_participants(sample$persons)
+  person_classes <- match(participants$class_id, sample$classes$class_id)
   if (any(!sample$classes$participated[person_classes])) {
     fail("Teilnehmende Personen duerfen nur teilnehmenden Klassen zugeordnet sein.")
   }
-  if (any(!input$data$population$person_id %in% sample$persons$person_id)) {
+  analysis_ids <- unique(input$data$population$person_id)
+  if (any(!analysis_ids %in% participants$person_id)) {
     fail("Die Auswertungspopulation enthaelt Personen ohne dokumentierte Teilnahme.")
+  }
+  exclusions <- sample$condition_exclusions
+  if (!is.null(exclusions)) {
+    table(exclusions, c("person_id", "reason"), "sample$condition_exclusions", allow_empty = TRUE)
+    strings(exclusions$person_id, "condition_exclusions$person_id")
+    strings(exclusions$reason, "condition_exclusions$reason")
+    if (anyDuplicated(exclusions) || any(!exclusions$person_id %in% participants$person_id) ||
+        any(exclusions$person_id %in% analysis_ids)) {
+      fail("condition_exclusions erwartet eindeutige Person-Grund-Paare fuer Teilnehmende ausserhalb der Auswertungspopulation.")
+    }
   }
   table(sample$response_counts, c("item_id", "n_valid"), "sample$response_counts")
   strings(sample$response_counts$item_id, "response_counts$item_id", TRUE)
@@ -144,7 +167,6 @@ validate_sample_data <- function(sample, input) {
       !setequal(names(characteristics), characteristic_ids)) {
     fail("sample$characteristics braucht age, gender, family_language und changed_conditions; NULL bedeutet nicht erhoben.")
   }
-  analysis_ids <- unique(input$data$population$person_id)
   for (id in characteristic_ids) {
     variable <- characteristics[[id]]
     if (is.null(variable)) next
@@ -189,7 +211,7 @@ validate_sample_data <- function(sample, input) {
       fail("changed_conditions_included braucht erhobene Testbedingungen mit genau den Kategorien 'ja' und 'nein'.")
     }
     if (identical(condition_rule, FALSE)) {
-      if (any(!sample$persons$person_id %in% conditions$values$person_id)) {
+      if (any(!participants$person_id %in% conditions$values$person_id)) {
         fail("Bei ausgeschlossenen veraenderten Testbedingungen muessen die Angaben zu changed_conditions alle Teilnehmenden abdecken; Fehlwerte als NA liefern.")
       }
       excluded <- conditions$values$person_id[which(conditions$values$value == "ja")]
@@ -201,10 +223,15 @@ validate_sample_data <- function(sample, input) {
   invisible(TRUE)
 }
 
+sample_participants <- function(persons) {
+  if (is.null(persons$participation_status)) return(persons)
+  persons[persons$participation_status == "usable", , drop = FALSE]
+}
+
 summarise_sample_data <- function(sample, input) {
   validate_sample_data(sample, input)
   classes <- sample$classes
-  persons <- sample$persons
+  persons <- sample_participants(sample$persons)
   persons$state_id <- classes$state_id[match(persons$class_id, classes$class_id)]
   analysis_ids <- unique(input$data$population$person_id)
   persons$analysed <- persons$person_id %in% analysis_ids
@@ -254,7 +281,17 @@ summarise_sample_data <- function(sample, input) {
   conditions_participants <- if (identical(input$config$editorial$changed_conditions_included, FALSE)) {
     summarise_sample_categories(sample$characteristics$changed_conditions, persons$person_id)
   } else NULL
+  exclusions <- sample$condition_exclusions
+  condition_exclusions <- if (!is.null(exclusions)) {
+    list(n_persons = length(unique(exclusions$person_id)), reasons = unique(exclusions$reason))
+  } else NULL
+  status <- sample$persons$participation_status
+  registrations <- if (!is.null(status)) {
+    data.frame(n_registered = length(status), n_only_missing = sum(status == "only_missing"),
+               n_technical_failure = sum(status == "technical_failure"))
+  } else NULL
   list(totals = totals, by_state = by_state, by_scale = by_scale,
+       registrations = registrations, condition_exclusions = condition_exclusions,
        response_counts = responses, responses_by_domain = responses_by_domain,
        responses_overall = responses_overall,
        response_definition = sample$response_definition,

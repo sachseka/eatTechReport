@@ -101,6 +101,26 @@ test_that("software metadata remain open without supplied study versions", {
   expect_false(grepl("EatSimulatedValue", report_software_bibliography(config)[4], fixed = TRUE))
 })
 
+test_that("the method bibliography follows the tools and linking actually used", {
+  config <- completion_text_fixture()$config
+  config$report$data_origin <- "observed"
+  config$editorial <- report_editorial(recoding_tools = "kodierbox", conquest2_dif = TRUE,
+    fixed_anchor_calibration = TRUE, r_version = "4.5.1", r_year = 2025L)
+  sources <- paste(report_completion_bibliography(config, TRUE), collapse = "\n")
+  expect_identical(report_software_citation(config, "r"), "R Core Team, 2025")
+  expect_match(sources, "research.acer.edu.au/measurement/7", fixed = TRUE)
+  expect_match(sources, "R Core Team. (2025)", fixed = TRUE)
+  expect_match(sources, "4\\.5\\.1", fixed = TRUE)
+  expect_false(grepl("eatPrepTBA|Loyd", sources))
+  config$editorial <- report_editorial(software_description = "R (Version 4.4.1)")
+  sources <- paste(report_completion_bibliography(config, TRUE), collapse = "\n")
+  expect_match(sources, "4\\.4\\.1", fixed = TRUE)
+  expect_match(sources, "eatPrepTBA")
+  expect_match(sources, "Loyd")
+  expect_false(grepl("ACER ConQuest", sources, fixed = TRUE))
+  expect_error(report_editorial(recoding_tools = "unknown"), "recoding_tools")
+})
+
 test_that("all final chapter blocks knit for German and global mathematics", {
   text_dir <- system.file("quarto", "texts", package = "eatTechReport")
   previous_options <- options(device = function(...) grDevices::pdf(file = NULL, ...))
