@@ -80,6 +80,18 @@ test_that("design prose describes supplied blocks, timing and explicit overrides
             match("pilotierung_stichprobe_ruecklauf.qmd", study_text_names()))
 })
 
+test_that("the revised standards cite the correct subject without changing cut scores", {
+  for (profile in c("v3_de_lesen_zuhoeren", "v3_ma_mg_ms")) {
+    config <- example_report(profile, n_persons = 2L)$config
+    expect_false(any(grepl("KMK \\(2022", report_completion_bibliography(config))))
+    config$editorial <- report_editorial(revised_standards_2022 = TRUE)
+    entries <- report_completion_bibliography(config)
+    subject <- if (config$report$subject == "de") "Deutsch" else "Mathe"
+    expect_true(any(grepl(paste0("Primarbereich-", subject, ".pdf"), entries, fixed = TRUE)))
+    expect_equal(sum(grepl("KMK \\(2022", report_completion_bibliography(config, TRUE))), 1L)
+  }
+})
+
 test_that("MS is preferred while existing MM inputs remain supported", {
   for (size in c("small", "realistic")) {
     input <- example_report("v3_ma_mg_ms", scope = "bericht", size = size, n_persons = 12, n_pv = 2)

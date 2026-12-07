@@ -22,8 +22,11 @@ format_report_design_tables <- function(doc, ns = word_ns()) {
     # wide enough for its visible 11 pt heading without breaking the word.
     regular <- n - length(pauses)
     pause_width_cm <- 1.1
-    width_cm <- min(15.5, regular * 2.2 + length(pauses) * pause_width_cm)
-    widths_cm <- rep((width_cm - length(pauses) * pause_width_cm) / regular, n)
+    version_width_cm <- 2.6
+    width_cm <- min(15.5, version_width_cm + (regular - 1L) * 2.2 + length(pauses) * pause_width_cm)
+    widths_cm <- rep((width_cm - version_width_cm - length(pauses) * pause_width_cm) /
+                       (regular - 1L), n)
+    widths_cm[1L] <- version_width_cm
     widths_cm[pauses] <- pause_width_cm
     widths <- round(widths_cm / 2.54 * 1440)
     props <- layout_child(table, "tblPr", ns, first = TRUE)

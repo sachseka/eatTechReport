@@ -103,7 +103,7 @@ ergebnisse$main_test_results$transformations
 ```
 
 Für einen umfangreicheren Beispielbericht mit mehreren hundert Pilotierungsitems,
-zahlreichen Heftversionen und größeren Haupttestmodulen:
+zahlreichen Testversionen und größeren Haupttestmodulen:
 
 ```r
 demo_gross <- example_report(scope = "bericht", size = "realistic", seed = 42)
@@ -196,7 +196,7 @@ Verweise im Fließtext. Verknüpfte Verweise erscheinen in Corporate-Weinrot.
 Erläuterungen stehen als *Anmerkungen* außerhalb der Grafiken.
 Die Kompetenzverteilung zeigt *N*, *M*, *SD* und die Stufenanteile;
 zusätzliche Tabellen mit denselben PV-Kennwerten entfallen im Word-Bericht.
-Die Heftdesign-Matrix zeigt Blockbezeichnungen ohne Minutenangaben in den
+Die Designmatrix zeigt die Blöcke jeder Testversion ohne Minutenangaben in den
 Zellen, schmale Spalten mit der Überschrift „Pause“ und ausdrücklich angegebene
 Normierungsblöcke (`data$design$blocks$is_norming`). Zeiten stehen in der
 Anmerkung. Die Aufgabenmatrix verwendet kurze Modulüberschriften und
@@ -282,9 +282,15 @@ Arbeitsstand ab; fachliche Vorjahresvergleiche und Randmarkierungen folgen spät
   Die PVs werden nicht vorab je Person gemittelt.
 - Die vorgesehenen Stufen heißen Ia, Ib, II, III, IV. Reale Grenzwerte benötigen
   ein fachlich freigegebenes Skalenprofil.
-- Aufgaben und Items werden über eindeutige IDs gezählt; Wiederverwendungen
-  in Blöcken und Heften erhöhen ihre Gesamtanzahl nicht.
-- Teilnahme und Auswertungspopulation werden getrennt beschrieben. Die
+- Aufgaben und Items werden über eindeutige IDs gezählt. Wiederverwendungen
+  in Blöcken und Testversionen erhöhen ihre Gesamtanzahl nicht.
+- `booklet_slots_from_design()` übernimmt die Reihenfolge der Testlets aus
+  einem Export von `eatPrepTBA::get_design()`. Die Zuordnung zu Blöcken,
+  Pausen und Instruktionen sowie deren Dauer gibt die Studie vor.
+- Bei Vorliegen von `participation_status` werden Anmeldungen ohne Antworten
+  und technisch vollständig unverwertbare Datensätze von der berichteten
+  Teilnahme abgezogen. `condition_exclusions` dokumentiert anschließend
+  die aus der Analyse ausgeschlossenen Personen und Gründe. Die
   Hintergrundmerkmale beziehen sich auf eindeutige Auswertungspersonen;
   fehlende kategoriale Angaben erscheinen als „keine Angabe“ im Prozentnenner.
 - Itembearbeitungszahlen bezeichnen gültige beziehungsweise bewertbare

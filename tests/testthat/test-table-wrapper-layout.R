@@ -64,7 +64,7 @@ test_that("raw Quarto cell-level bookmark boundaries move with the complete matr
                    "tbl-long-matrix")
   expect_identical(xml2::xml_attr(xml2::xml_find_first(doc, "//w:body/w:bookmarkEnd", ns), "w:id", ns), "7")
   after <- xml2::xml_find_first(doc, "//w:body/w:p[last()]/w:pPr/w:spacing", ns)
-  expect_identical(xml2::xml_attr(after, "w:before", ns), "120")
+  expect_identical(xml2::xml_attr(after, "w:before", ns), "240")
   mismatched <- long_matrix_wrapper_fixture(raw = TRUE)
   xml2::xml_set_attr(xml2::xml_find_first(mismatched, "//w:bookmarkEnd", ns), "w:id", "9")
   before <- as.character(mismatched)

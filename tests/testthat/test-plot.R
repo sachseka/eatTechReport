@@ -28,6 +28,19 @@ test_that("bandwidth changes the curve but cannot change level shares", {
   }
 })
 
+test_that("PV figures report the supplied PV count and distinguish study cuts from illustrative cuts", {
+  input <- example_report(n_pv = 5L)
+  input$config$scales$DL$cut_source <- "Studienmodell"
+  plot <- plot_performance(input, "DL")
+  expect_equal(attr(plot, "descriptives")$n_pv, 5L)
+  expect_match(attr(plot, "report_note"), "Plausible Value (PV)", fixed = TRUE)
+  expect_false(grepl("illustrativen Stufengrenzen", attr(plot, "report_note"), fixed = TRUE))
+  expect_match(performance_plot_note(input$config, "DH"), "illustrativen Stufengrenzen")
+  input$config$report$data_origin <- "observed"
+  input$config$scales$DH$cut_source <- "Studienmodell"
+  expect_false(grepl("Synthetisches Beispiel", attr(plot_performance(input, "DL"), "report_note")))
+})
+
 test_that("duplicating PV sets does not alter the automatic smoothing or curve", {
   demo <- example_report("v3_ma_mg_mm", n_pv = 2L)
   original <- plot_performance(demo, "MO")

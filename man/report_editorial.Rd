@@ -40,16 +40,33 @@ rejected. German coding text reports each scale separately, leaving
 missing rows open instead of repeating a pooled result. For mathematics,
 a supplied \code{MO} row takes precedence over the scalar reliability fields.
 
-\code{testcenter_version}, \code{kodierbox_version}, \code{eatpreptba_version} and
+Set \code{pilot_item_reliability = TRUE} when the supplied coding agreement
+and kappa describe all pilot items. A qualitative
+\code{reliability_description} column is then optional. Otherwise they describe items
+selected for the main test, as in previous reports.
+
+\code{testcenter_version}, \code{kodierbox_version}, \code{eatpreptba_version}, \code{r_version} and
 \code{tam_version} contain the software versions used. Their corresponding
 \verb{_year} fields contain citation years as positive integers. Supply actual
 study versions; the renderer does not substitute locally installed or
 latest online versions.
+\code{conquest2_dif = TRUE} documents use of ACER ConQuest 2.0 for DIF
+analyses and adds its manual to the local bibliography. The
+\code{recoding_tools} field accepts \code{"both"} (default), \code{"kodierbox"} or
+\code{"eatpreptba"} for recoding closed items. \code{calibration_model} names
+the fitted IRT model (e.g. \code{"1PL-Partial-Credit-Modell"}).
+\code{fixed_anchor_calibration = TRUE} documents fixed anchor parameters
+in a second calibration, and \code{omit_misfitting_anchors = TRUE} documents
+exclusion of poorly fitting norming items from free calibration and
+linking. These fields describe supplied procedures in local chapters.
 
 \code{include_booklet_structure} is a logical switch for the design-structure
 sentence (default TRUE). Without an explicit \code{booklet_structure} text,
 block counts and module order are derived from the supplied booklet slots.
 Test duration is always derived from the design data.
+Set \code{revised_standards_2022 = TRUE} when the pilot study refers to the
+revised KMK standards of 2022. This adds the subject-specific citation
+without changing the configured scale or its cut scores.
 
 \code{changed_conditions_included} is an optional logical statement about
 the upstream treatment of participants with changed test conditions.

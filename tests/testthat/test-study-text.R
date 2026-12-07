@@ -6,7 +6,7 @@ test_that("booklet matrices number blocks and align pauses independently of inst
   parts <- study_design_tables(summaries)[[1]]$parts
 
   expect_length(parts, 1L)
-  expect_identical(names(parts[[1L]]), c("Testheft", paste("Block", 1:5), "", "Block 6"))
+  expect_identical(names(parts[[1L]]), c("Testversion", paste("Block", 1:5), "", "Block 6"))
   expect_true(all(vapply(parts, nrow, integer(1)) == 2L))
   expect_false(any(grepl("Position|1000000000", unlist(lapply(parts, names)))))
   expect_identical(attr(parts[[1L]], "design_pause_columns"), 7L)
@@ -15,7 +15,7 @@ test_that("booklet matrices number blocks and align pauses independently of inst
   expect_false(any(grepl("Pause|Instruktion|min", cells)))
   split <- study_design_tables(summaries, max_positions = 4L)[[1L]]$parts
   expect_length(split, 2L)
-  expect_identical(names(split[[2L]]), c("Testheft", "Block 5", "", "Block 6"))
+  expect_identical(names(split[[2L]]), c("Testversion", "Block 5", "", "Block 6"))
   expect_error(study_design_tables(summaries, max_positions = 0), "positive ganze Zahl")
 })
 
@@ -51,7 +51,7 @@ test_that("multiple pause boundaries remain explicit and short booklets retain e
   design$booklet_slots <- rbind(design$booklet_slots, extra)
   part <- study_design_tables(summarise_design_data(design, config))[[1L]]
   expect_identical(names(part$parts[[1L]]),
-                   c("Testheft", "Block 1", "", "Block 2", "", "Block 3"))
+                   c("Testversion", "Block 1", "", "Block 2", "", "Block 3"))
   expect_identical(part$parts[[1L]]$`Block 3`, c("DL 1", "\u2014"))
   expect_identical(attr(part$parts[[1L]], "design_pause_columns"), c(3L, 5L))
   expect_match(study_design_timing_note(part), "Pause: DL_H1 8\u00a0min, DL_H2 0\u00a0min", fixed = TRUE)

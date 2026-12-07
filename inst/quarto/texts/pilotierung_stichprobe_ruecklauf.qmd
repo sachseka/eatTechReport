@@ -3,11 +3,12 @@
 Die insgesamt realisierte Stichprobe umfasste in der Pilotierungsstudie
 `r config$report$pilot_year` im Fach
 `r if (config$report$subject == "de") "Deutsch" else "Mathematik"`
-`r results$sample$totals$n_participating_classes` Klassen der dritten
+`r results$sample$totals$n_participating_classes` Klassen der 3.
 Jahrgangsstufe aus `r sum(results$sample$by_state$n_participating_classes > 0)`
 deutschen Ländern (angeforderte Stichprobe:
-`r results$sample$totals$n_requested_classes` Klassen). Insgesamt nahmen
-`r results$sample$totals$n_participants` Schülerinnen und Schüler teil.
+`r results$sample$totals$n_requested_classes` Klassen). Für
+`r results$sample$totals$n_participants` Schülerinnen und Schüler war die
+Teilnahme dokumentiert.
 In die Auswertung gingen die Daten von
 *N* = `r results$sample$totals$n_analysis_persons` Schülerinnen und Schülern ein.
 @tbl-stichprobe-laender zeigt die Verteilung der angefragten und teilnehmenden

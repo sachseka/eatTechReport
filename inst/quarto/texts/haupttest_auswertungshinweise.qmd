@@ -2,7 +2,7 @@
 
 Die Itemkennwertetabellen enthalten die Parameter für die Auswertung der
 Testmodule. Zur Anbindung an die Berichtsskala können die vorgegebenen
-Itemschwierigkeiten als feste Anker verwendet werden. Die durch die Anker
+Itemschwierigkeiten als feste Normierungsparameter verwendet werden. Die so
 festgelegte Skalenlage darf dabei nicht durch zusätzliche Restriktionen auf
 die Mittelwerte der Personen- oder Itemparameter verändert werden.
 

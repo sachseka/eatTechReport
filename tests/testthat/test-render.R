@@ -157,7 +157,7 @@ test_that("table gaps preserve heading spacing and separate adjacent tables only
   expect_identical(xml2::xml_attr(separator, "w:line", ns), "120")
   expect_identical(xml2::xml_attr(separator, "w:lineRule", ns), "exact")
   expect_identical(xml2::xml_attr(xml2::xml_find_first(paragraphs[[3L]], "w:pPr/w:spacing", ns),
-                                 "w:before", ns), "120")
+                                 "w:before", ns), "240")
   first_pass <- as.character(doc)
   format_tables()
   expect_identical(as.character(doc), first_pass)

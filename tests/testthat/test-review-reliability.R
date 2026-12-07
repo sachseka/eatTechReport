@@ -134,3 +134,21 @@ test_that("mathematics retains global prose with explicit per-scale overrides", 
   config$report$subject <- "unknown"
   expect_error(report_coding_reliability_text(config), "nur Deutsch oder Mathematik")
 })
+
+test_that("pilot-wide agreement identifies the year and does not relabel selected-item results", {
+  table <- review_reliability_fixture()[c("scale_id", "agreement_percent", "cohen_kappa")]
+  input <- example_report()
+  input$config$editorial <- report_editorial(pilot_item_reliability = TRUE, reliability_by_scale = table)
+  expect_true(validate_report_input(input))
+  input$config$report$data_origin <- "observed"
+  text <- report_coding_reliability_text(input$config)
+  expect_match(text, paste0("alle im Jahr ", input$config$report$pilot_year, " pilotierten Items"), fixed = TRUE)
+  expect_match(text, "Median 89,0 %", fixed = TRUE)
+  expect_match(text, "Median 91,3 %", fixed = TRUE)
+  expect_false(grepl("Haupttestmodule|Einordnung", text))
+  expect_error(report_editorial(reliability_by_scale = table), "reliability_description")
+  input <- example_report("v3_ma_mg_ms")
+  input$config$editorial <- report_editorial(pilot_item_reliability = TRUE,
+    agreement_percent = 93, cohen_kappa = .83)
+  expect_match(report_coding_reliability_text(input$config), "In Mathematik")
+})

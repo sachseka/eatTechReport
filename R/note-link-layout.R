@@ -132,6 +132,17 @@ format_report_notes_and_links <- function(part, styles, ns) {
     if (!id %in% note_ids && !length(xml2::xml_find_all(paragraph, actual_note, ns))) next
     props <- layout_child(paragraph, "pPr", ns, first = TRUE)
     report_figure_note_properties(props, ns)
+    if (length(xml2::xml_find_all(paragraph, "parent::w:body", ns))) {
+      # Keep the paragraphs of one annotation together visually. Leave a
+      # 12 pt gap only where the following text or table begins.
+      following <- xml2::xml_find_first(paragraph,
+        "following-sibling::*[self::w:p or self::w:tbl][1]", ns)
+      next_style <- xml2::xml_attr(xml2::xml_find_first(following, "w:pPr/w:pStyle", ns),
+                                   "w:val", ns)
+      if (!next_style %in% note_ids) {
+        xml2::xml_set_attr(layout_child(props, "spacing", ns), "w:after", "240")
+      }
+    }
     for (run in xml2::xml_find_all(paragraph, ".//w:r", ns)) {
       if (length(xml2::xml_find_all(run, "w:footnoteRef|w:endnoteRef", ns))) next
       layout_run_properties(layout_child(run, "rPr", ns, first = TRUE), ns, size = 20)

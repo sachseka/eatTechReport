@@ -60,6 +60,17 @@ apply_report_layout <- function(directory) {
                       pattern = "^(document|header[0-9]*|footer[0-9]*|footnotes|endnotes|comments|numbering)\\.xml$")
   for (path in parts) {
     part <- xml2::read_xml(path)
+    # Protect common German multi-part abbreviations in rendered text,
+    # including editable chapters and footnotes. Field instructions stay intact.
+    words <- xml2::xml_find_all(part, "//w:t[contains(., '. ')]", ns)
+    old <- xml2::xml_text(words)
+    spaces <- paste(c("(?<=\\bz\\.) +(?=B\\.)", "(?<=\\bd\\.) +(?=[hF]\\.)",
+                      "(?<=\\bu\\.) +(?=[aU]\\.)", "(?<=\\bi\\.) +(?=[dS]\\.)"),
+                    collapse = "|")
+    protected <- gsub(spaces, "\u00a0", old, perl = TRUE, ignore.case = TRUE)
+    for (i in which(protected != old)) {
+      xml2::xml_text(words[[i]]) <- protected[i]
+    }
     for (props in xml2::xml_find_all(part, "//w:rPr", ns)) {
       # Symbol/Wingdings bullet glyphs are not ordinary text; changing their
       # font would turn the corporate bullet into a missing-character box.

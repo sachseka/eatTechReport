@@ -28,16 +28,33 @@
 #'   missing rows open instead of repeating a pooled result. For mathematics,
 #'   a supplied `MO` row takes precedence over the scalar reliability fields.
 #'
-#'   `testcenter_version`, `kodierbox_version`, `eatpreptba_version` and
+#'   Set `pilot_item_reliability = TRUE` when the supplied coding agreement
+#'   and kappa describe all pilot items. A qualitative
+#'   `reliability_description` column is then optional. Otherwise they describe items
+#'   selected for the main test, as in previous reports.
+#'
+#'   `testcenter_version`, `kodierbox_version`, `eatpreptba_version`, `r_version` and
 #'   `tam_version` contain the software versions used. Their corresponding
 #'   `_year` fields contain citation years as positive integers. Supply actual
 #'   study versions; the renderer does not substitute locally installed or
 #'   latest online versions.
+#'   `conquest2_dif = TRUE` documents use of ACER ConQuest 2.0 for DIF
+#'   analyses and adds its manual to the local bibliography. The
+#'   `recoding_tools` field accepts `"both"` (default), `"kodierbox"` or
+#'   `"eatpreptba"` for recoding closed items. `calibration_model` names
+#'   the fitted IRT model (e.g. `"1PL-Partial-Credit-Modell"`).
+#'   `fixed_anchor_calibration = TRUE` documents fixed anchor parameters
+#'   in a second calibration, and `omit_misfitting_anchors = TRUE` documents
+#'   exclusion of poorly fitting norming items from free calibration and
+#'   linking. These fields describe supplied procedures in local chapters.
 #'
 #'   `include_booklet_structure` is a logical switch for the design-structure
 #'   sentence (default TRUE). Without an explicit `booklet_structure` text,
 #'   block counts and module order are derived from the supplied booklet slots.
 #'   Test duration is always derived from the design data.
+#'   Set `revised_standards_2022 = TRUE` when the pilot study refers to the
+#'   revised KMK standards of 2022. This adds the subject-specific citation
+#'   without changing the configured scale or its cut scores.
 #'
 #'   `changed_conditions_included` is an optional logical statement about
 #'   the upstream treatment of participants with changed test conditions.
@@ -70,7 +87,7 @@ report_editorial <- function(...) {
 report_editorial_fields <- function() {
   text <- c(study_period = "Erhebungszeitraum",
     print_provider = "Druckdienstleister",
-    booklet_structure = "Aufbau der Testhefte",
+    booklet_structure = "Aufbau der Testversionen",
     pause_description = "Zeitpunkt und Dauer vorgesehener Pausen",
     reliability_description = "Einordnung der Interrater-Reliabilit\u00e4t",
     software_description = "Software und Versionsnachweise erg\u00e4nzen",
@@ -81,6 +98,9 @@ report_editorial_fields <- function() {
     testcenter_version = "Version des IQB-Testcenters erg\u00e4nzen",
     kodierbox_version = "Version der IQB-Kodierbox erg\u00e4nzen",
     eatpreptba_version = "Version von eatPrepTBA erg\u00e4nzen",
+    r_version = "Version von R erg\u00e4nzen",
+    calibration_model = "IRT-Modell",
+    recoding_tools = "Werkzeuge zur Rekodierung",
     tam_version = "Version von TAM erg\u00e4nzen")
   counts <- c(coding_training_sessions = "Anzahl der Schulungstermine",
     ds_linking_items = "Anzahl der Verlinkungsitems",
@@ -88,6 +108,7 @@ report_editorial_fields <- function() {
   years <- c(testcenter_year = "Zitierjahr des IQB-Testcenters erg\u00e4nzen",
     kodierbox_year = "Zitierjahr der IQB-Kodierbox erg\u00e4nzen",
     eatpreptba_year = "Zitierjahr von eatPrepTBA erg\u00e4nzen",
+    r_year = "Zitierjahr von R erg\u00e4nzen",
     tam_year = "Zitierjahr von TAM erg\u00e4nzen")
   list(text = text, counts = counts, years = years,
        percent = c(double_coding_percent = "Anteil doppelt kodierter Antworten",
@@ -95,7 +116,12 @@ report_editorial_fields <- function() {
        kappa = c(cohen_kappa = "Kappa"),
        table = c(reliability_by_scale = "Interraterkennwerte je Skala"),
        flag = c(changed_conditions_included = "Ver\u00e4nderte Testbedingungen einbezogen",
-                include_booklet_structure = "Testheftstruktur beschreiben"))
+                conquest2_dif = "ConQuest f\u00fcr DIF-Analysen verwendet",
+                fixed_anchor_calibration = "Verankerte Kalibrierung",
+                omit_misfitting_anchors = "Normierungsitems mit schlechtem Infit ausgeschlossen",
+                pilot_item_reliability = "Kodierkennwerte aller pilotierten Items",
+                revised_standards_2022 = "Weiterentwickelte Bildungsstandards von 2022",
+                include_booklet_structure = "Aufbau der Testversionen beschreiben"))
 }
 
 validate_report_editorial <- function(values) {
@@ -112,7 +138,7 @@ validate_report_editorial <- function(values) {
     value <- values[[name]]
     if (is.null(value)) next
     if (name == "reliability_by_scale") {
-      validate_editorial_reliability(value)
+      validate_editorial_reliability(value, pilot_items = isTRUE(values$pilot_item_reliability))
       next
     }
     if (!is.null(dim(value))) fail(paste0(name, " muss ein einzelner Wert ohne Dimensionen sein."))
@@ -120,6 +146,9 @@ validate_report_editorial <- function(values) {
       if (!is.character(value) || length(value) != 1L || is.na(value) ||
           !nzchar(trimws(value)) || grepl("[[:cntrl:]]", value)) {
         fail(paste0(name, " braucht genau einen nichtleeren Text ohne Steuerzeichen."))
+      }
+      if (name == "recoding_tools" && !value %in% c("both", "kodierbox", "eatpreptba")) {
+        fail("recoding_tools muss both, kodierbox oder eatpreptba sein.")
       }
     } else if (name %in% names(fields$flag)) {
       if (!is.logical(value) || length(value) != 1L || is.na(value)) {
@@ -180,10 +209,11 @@ report_design_structure_text <- function(design, config) {
   mark <- function(x) report_text_value(x, config)
   counts <- design$booklets$n_blocks
   if (length(unique(counts)) != 1L) {
-    return(paste0("Je Testheft waren zwischen ", mark(min(counts)), " und ",
+    return(paste0("Je Testversion waren zwischen ", mark(min(counts)), " und ",
                   mark(max(counts)), " Bl\u00f6cke vorgesehen."))
   }
-  sentence <- paste0("Jedes Testheft beinhaltete ", mark(counts[1L]), " Bl\u00f6cke")
+  sentence <- paste0("Jede Testversion enthielt ", mark(counts[1L]),
+                     if (counts[1L] == 1L) " Block" else " Bl\u00f6cke")
   slots <- design$slots[design$slots$kind == "block", , drop = FALSE]
   slots <- slots[order(slots$booklet_id, slots$position), , drop = FALSE]
   sequences <- lapply(split(slots, slots$booklet_id), function(x) x$module)

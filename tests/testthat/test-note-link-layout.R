@@ -55,12 +55,13 @@ test_that("only explicitly styled figure notes become 10 pt with single spacing"
     expect_identical(xml2::xml_attr(spacing, "w:line", ns), "240")
     expect_identical(xml2::xml_attr(spacing, "w:lineRule", ns), "auto")
     expect_identical(xml2::xml_attr(spacing, "w:before", ns), "0")
-    expect_identical(xml2::xml_attr(spacing, "w:after", ns), "0")
     expect_true(is.na(xml2::xml_attr(spacing, "w:beforeLines", ns)))
     expect_true(is.na(xml2::xml_attr(spacing, "w:afterLines", ns)))
     expect_true(all(xml2::xml_attr(xml2::xml_find_all(note, ".//w:sz|.//w:szCs", ns), "w:val", ns) == "20"))
     expect_true(all(xml2::xml_attr(xml2::xml_find_all(note, ".//w:rFonts", ns), "w:ascii", ns) == "Arial"))
   }
+  expect_identical(xml2::xml_attr(xml2::xml_find_first(notes, "w:pPr/w:spacing", ns),
+                                  "w:after", ns), c("0", "240"))
   expect_length(xml2::xml_find_all(notes[[1L]], ".//w:rPr/w:i", ns), 1L)
   ordinary <- xml2::xml_find_first(doc, "//w:p[w:r/w:t='Anmerkung. Ordinary table note.']", ns)
   expect_identical(xml2::xml_attr(xml2::xml_find_first(ordinary, "w:pPr/w:spacing", ns), "w:line", ns), "360")

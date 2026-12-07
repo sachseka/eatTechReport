@@ -1,8 +1,8 @@
-# Informationen zur Hauptstudie `r config$report$main_year` {#haupttest}
+# Informationen zum Haupttest `r config$report$main_year` {#haupttest}
 
 ## Auswahl der Aufgaben {#haupttest_auswahl}
 
-Für die Hauptstudie `r config$report$main_year` wurden insgesamt
+Für den Haupttest `r config$report$main_year` wurden insgesamt
 `r results$main_test$totals$n_tasks` Aufgaben mit
 `r results$main_test$totals$n_items` Items ausgewählt.
 
@@ -33,7 +33,14 @@ if (is.null(config$conventions)) {
       " vorgesehen; die Untergrenze lag bei ", threshold("discrimination_min"),
       ". Für den Infit galt eine Obergrenze von ", threshold("infit_max"),
       "; begründete Ausnahmen waren bis ", threshold("infit_exception_max"),
-      " möglich.\n\n", sep = "")
+      " möglich. Bei einem Infit unter 1 liegen die Antworten im gewichteten Mittel ",
+      "näher an den Modellvorhersagen als erwartet.\n\n", sep = "")
+  if (!is.null(config$conventions$p_correct)) {
+    cat("Für diesen Durchgang wurde eine Lösungshäufigkeit zwischen ",
+        eatTechReport:::report_convention_value(config, "p_correct", "minimum", "Untergrenze"),
+        " und ", eatTechReport:::report_convention_value(config, "p_correct", "maximum", "Obergrenze"),
+        " angestrebt.\n\n", sep = "")
+  }
 }
 ```
 

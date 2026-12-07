@@ -77,7 +77,7 @@ study_design_tables <- function(design, max_positions = 6L) {
     numbers <- seq_len(max(blocks$block_number))
     groups <- split(numbers, ceiling(seq_along(numbers) / max_positions))
     parts <- lapply(groups, function(block_group) {
-      table <- data.frame("Testheft" = booklets$booklet_id, check.names = FALSE)
+      table <- data.frame("Testversion" = booklets$booklet_id, check.names = FALSE)
       norming <- list(rep(FALSE, nrow(booklets)))
       pause_columns <- integer()
       add_pause <- function() {
@@ -218,10 +218,24 @@ study_sample_note <- function(sample, config) {
   value <- function(x) report_text_value(x, config)
   text <- paste("Die Prozentangaben beziehen sich auf alle teilnehmenden",
                 "Sch\u00fclerinnen und Sch\u00fcler der Pilotierungsstichprobe.")
+  if (!is.null(sample$registrations)) {
+    text <- paste(text, "Testanmeldungen ohne Antworten und wegen technischer Probleme",
+                  "vollst\u00e4ndig unverwertbare Datens\u00e4tze wurden bei der Teilnahme nicht mitgez\u00e4hlt.")
+  }
   if (sample$totals$n_not_analysed > 0L) {
-    text <- paste0(text, " Von den Teilnehmenden gehen ",
-                   value(sample$totals$n_not_analysed),
-                   " Personen nicht in die Auswertung ein.")
+    n <- sample$totals$n_not_analysed
+    text <- paste0(text, " Von den Teilnehmenden gingen die Daten von ",
+                   value(n), if (n == 1L) " Person" else " Personen",
+                   " nicht in die Auswertung ein.")
+    exclusions <- sample$condition_exclusions
+    if (!is.null(exclusions) && exclusions$n_persons > 0L) {
+      cause <- if (exclusions$n_persons == n) "Grund daf\u00fcr waren" else {
+        paste("Bei", value(exclusions$n_persons), "davon waren")
+      }
+      text <- paste0(text, " ", cause, " stark ver\u00e4nderte Testbedingungen",
+                     if (exclusions$n_persons < n) " ausschlaggebend",
+                     " (", paste(value(exclusions$reasons), collapse = ", "), ").")
+    }
     reasons <- config$editorial$exclusion_reasons
     if (!is.null(reasons)) text <- paste(text, value(reasons))
   }
@@ -241,11 +255,14 @@ study_characteristic_sentences <- function(sample, config) {
     if (excluded_conditions) values <- sample$changed_conditions_participants
     if (is.null(values)) {
       return(paste0(report_markdown_text(labels[[id]]),
-                    " wurde f\u00fcr diesen Durchgang nicht erhoben."))
+                    if (id == "changed_conditions") " wurden" else " wurde",
+                    " f\u00fcr diesen Durchgang nicht erhoben."))
     }
     percentage <- value(study_number(values$percent))
     no_answer <- values$category == "keine Angabe"
     substantive <- which(!no_answer)
+    binary_conditions <- id == "changed_conditions" &&
+      setequal(values$category, c("ja", "nein", "keine Angabe"))
     if (id == "gender") {
       text <- paste0("Weiterhin waren ",
         paste0(percentage[substantive], " % ", value(values$category[substantive]),
@@ -259,33 +276,32 @@ study_characteristic_sentences <- function(sample, config) {
       text <- paste0("Bez\u00fcglich ihrer Familiensprache gaben ",
         paste0(percentage[substantive], " % \u201e", value(values$category[substantive]),
                "\u201c", collapse = ", "), " an.")
-    } else if (setequal(values$category, c("ja", "nein", "keine Angabe"))) {
-      text <- paste0("Laut Angaben der Lehrkr\u00e4fte nahmen ",
+    } else if (binary_conditions) {
+      text <- paste0("Laut Angaben der Lehrkr\u00e4fte waren bei ",
         percentage[match("ja", values$category)], " % der ",
-        if (excluded_conditions) "Teilnehmenden" else "Sch\u00fclerinnen und Sch\u00fcler",
-        " unter ver\u00e4nderten Testbedingungen teil, weil sie beispielsweise ",
-        "aufgrund eines bestimmten F\u00f6rderschwerpunktes oder noch unzureichender ",
-        "Deutschkenntnisse eine reduzierte Aufgabenmenge bearbeiteten oder die ",
-        "Bearbeitungszeit erh\u00f6ht wurde. F\u00fcr ",
-        percentage[match("nein", values$category)],
-        " % wurden keine ver\u00e4nderten Testbedingungen angegeben.")
+        if (excluded_conditions) "Teilnehmenden" else "ausgewerteten Sch\u00fclerinnen und Sch\u00fcler",
+        " ver\u00e4nderte Testbedingungen dokumentiert.")
     } else {
       text <- paste0("Zu ver\u00e4nderten Testbedingungen wurden folgende Angaben gemacht: ",
         paste0(value(values$category[substantive]), " (", percentage[substantive], " %)",
                collapse = ", "), ".")
     }
-    if (any(no_answer)) {
+    if (any(no_answer) && !binary_conditions) {
       text <- paste0(text, " F\u00fcr ", percentage[no_answer], " % lag keine Angabe vor.")
     }
     if (id == "changed_conditions") {
       rule <- config$editorial$changed_conditions_included
       if (!is.null(rule)) {
         text <- paste(text, if (isTRUE(rule)) {
-          value(if (any(values$n[values$category == "ja"] > 0L)) {
+          value(if (!is.null(sample$condition_exclusions) && sample$condition_exclusions$n_persons > 0L) {
+            "Die \u00fcbrigen dokumentierten Ver\u00e4nderungen der Testbedingungen f\u00fchrten f\u00fcr sich genommen zu keinem Ausschluss."
+          } else if (any(values$n[values$category == "ja"] > 0L)) {
             "Sch\u00fclerinnen und Sch\u00fcler mit ver\u00e4nderten Testbedingungen wurden regul\u00e4r in die Auswertung einbezogen."
           } else "Ver\u00e4nderte Testbedingungen waren kein Ausschlussgrund.")
-        } else {
+        } else if (any(values$n[values$category == "ja"] > 0L)) {
           value("Sch\u00fclerinnen und Sch\u00fcler mit ver\u00e4nderten Testbedingungen wurden von der Auswertung ausgeschlossen.")
+        } else {
+          value("Ver\u00e4nderte Testbedingungen waren als Ausschlussgrund festgelegt.")
         })
       }
     }
@@ -293,7 +309,14 @@ study_characteristic_sentences <- function(sample, config) {
   }, character(1), USE.NAMES = FALSE)
 }
 
-study_response_sentences <- function(rows, config) {
+study_anchor_label <- function(design) {
+  anchors <- design$items$item_id[design$items$role == "anchor"]
+  norming_blocks <- design$blocks$block_id[design$blocks$is_norming]
+  norming_items <- design$block_items$item_id[design$block_items$block_id %in% norming_blocks]
+  if (length(anchors) && all(anchors %in% norming_items)) "Normierungsitems" else "Ankeritems"
+}
+
+study_response_sentences <- function(rows, config, anchor_label = "Ankeritems") {
   if (!nrow(rows)) return(character())
   vapply(seq_len(nrow(rows)), function(i) {
     row <- rows[i, , drop = FALSE]
@@ -302,7 +325,7 @@ study_response_sentences <- function(rows, config) {
       paste0(" im Kompetenzbereich \u201e", report_text_value(domain_label, config), "\u201c")
     } else ""
     if (row$role == "anchor") {
-      paste0("F\u00fcr die Ankeritems", label, " lagen pro Item ",
+      paste0("F\u00fcr die ", anchor_label, label, " lagen pro Item ",
              report_text_value(study_number(row$min, 0L), config), " bis ",
              report_text_value(study_number(row$max, 0L), config),
              " Antworten von Sch\u00fclerinnen und Sch\u00fclern (*Median* = ",

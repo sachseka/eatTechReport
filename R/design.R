@@ -124,7 +124,7 @@ validate_design_data <- function(design, config) {
   foreign(slots$block_id[is_block], blocks$block_id, "design$booklet_slots$block_id")
   complete(slots$block_id[is_block], blocks$block_id, "design$booklet_slots$block_id")
   if (!setequal(slots$booklet_id[is_block], booklets$booklet_id)) {
-    fail("Jedes Testheft muss mindestens einen Block enthalten.")
+    fail("Jede Testversion muss mindestens einen Block enthalten.")
   }
   invisible(TRUE)
 }
@@ -232,8 +232,8 @@ example_design_data <- function(config) {
         design_id = domain, label = config$domains$label[i],
         assignment_unit = if (i %% 2L) "person" else "class",
         assignment_description = if (i %% 2L)
-          "Die Heftversionen wurden innerhalb der Klassen verteilt."
-        else "Jede Klasse erhielt eine gemeinsame Heftversion.",
+          "Die Testversionen wurden innerhalb der Klassen verteilt."
+        else "Jede Klasse erhielt eine gemeinsame Testversion.",
         stringsAsFactors = FALSE)
     }
   } else if (identical(config$report$subject, "ma")) {
@@ -266,7 +266,7 @@ example_design_data <- function(config) {
     }
     rules[[1L]] <- data.frame(
       design_id = "MA", label = "Mathematik", assignment_unit = "class",
-      assignment_description = "Jede Klasse erhielt eine gemeinsame Heftversion.",
+      assignment_description = "Jede Klasse erhielt eine gemeinsame Testversion.",
       stringsAsFactors = FALSE)
   } else stop("Beispieldesign unterstuetzt subject = 'de' oder 'ma'.", call. = FALSE)
   out <- lapply(list(items = items, blocks = blocks, block_items = links,

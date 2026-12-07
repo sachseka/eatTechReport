@@ -1,17 +1,13 @@
 ### Hinweise zur Berechnung {#leistung_methoden}
 
-Für jeden Plausible Value werden Mittelwert, Stichprobenvarianz und
-Kompetenzstufenanteile getrennt berechnet. Anschließend werden die Mittelwerte
-und Stufenanteile über die PVs gemittelt. Die berichtete Standardabweichung ist
-die Quadratwurzel der mittleren PV-Varianz:
+Für jeden Plausible Value (PV) werden Mittelwert, Stichprobenvarianz und Stufenanteile
+berechnet. Mittelwerte und Anteile werden über alle $K$ PVs gemittelt. Aus den
+Stichprobenvarianzen $s_k^2$ (Nenner $N-1$) ergibt sich die Standardabweichung
 
 $$
 \mathit{SD} = \sqrt{\frac{1}{K}\sum_{k=1}^{K}s_k^2}.
 $$
 
-Dabei bezeichnet $K$ die Anzahl der PVs und $s_k^2$ die Stichprobenvarianz
-zum jeweiligen PV mit Nenner $N-1$. Die PVs werden nicht vorab je Person
-gemittelt. Die Stichprobe wird nicht nachträglich auf einen Mittelwert von
-500 normiert. Die Dichte dient der geglätteten Darstellung; die Stufenanteile
-werden direkt aus den PV-Werten berechnet. Ein Wert genau auf einer
-Stufengrenze wird der höheren Kompetenzstufe zugeordnet.
+Die Auswertung erfolgt ohne Vorabmittelung der PVs je Person und ohne Nachnormierung
+auf 500. Die Dichtekurve ist geglättet. Für die Stufenanteile zählen die PV-Werte
+direkt. Ein Wert auf einer Grenze gehört zur höheren Stufe.

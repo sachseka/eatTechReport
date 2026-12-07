@@ -63,13 +63,18 @@ example_realistic_design <- function(config) {
         add_block(domain, sprintf("B%02d", i), "none", sizes, norming = i > 9L)
       }, character(1))
       for (i in seq_len(14L)) {
-        pair <- c((i - 1L) %% length(ids) + 1L, (i + 4L) %% length(ids) + 1L)
+        sequence <- c((i - 1L) %% length(ids) + 1L, (i + 4L) %% length(ids) + 1L)
+        minutes <- c(20, 20)
+        if (domain == "DH" && i %% 2L == 0L) {
+          sequence <- c(sequence, (i + 8L) %% length(ids) + 1L)
+          minutes <- c(15, 15, 10)
+        }
         add_booklet(paste0(domain, "_H", sprintf("%02d", i)), domain,
-                    ids[pair], c(20, 20))
+                    ids[sequence], minutes)
       }
       rules[[d]] <- data.frame(design_id = domain, label = config$domains$label[d],
         assignment_unit = "person",
-        assignment_description = "Die Heftversionen wurden randomisiert innerhalb der Klassen verteilt.")
+        assignment_description = "Die Testversionen wurden randomisiert innerhalb der Klassen verteilt.")
     }
   } else {
     for (domain in config$domains$domain_id) {
@@ -95,7 +100,7 @@ example_realistic_design <- function(config) {
     }
     rules[[1L]] <- data.frame(design_id = "MA", label = "Mathematik",
       assignment_unit = "person",
-      assignment_description = "Die Heftversionen wurden randomisiert innerhalb der Klassen verteilt.")
+      assignment_description = "Die Testversionen wurden randomisiert innerhalb der Klassen verteilt.")
   }
   result <- lapply(list(items = items, blocks = blocks, block_items = links,
     booklets = booklets, booklet_slots = slots, design_rules = rules), function(parts) {
@@ -145,6 +150,13 @@ example_realistic_sample <- function(input) {
     requested = TRUE, participated = seq_len(n_requested) <= n_classes)
   persons <- data.frame(person_id = ids,
     class_id = rep(classes$class_id[classes$participated], each = 22L, length.out = length(ids)))
+  persons$participation_status <- "usable"
+  registrations <- data.frame(person_id = c("demo_only_missing", "demo_technical_failure"),
+    class_id = persons$class_id[1L], participation_status = c("only_missing", "technical_failure"))
+  persons <- rbind(persons, registrations)
+  condition_exclusions <- data.frame(person_id = extra_ids,
+    reason = rep(c("unzureichende Deutschkenntnisse", "zieldifferenter Unterricht",
+                   "Anwesenheit einer Schulbegleitung"), length.out = length(extra_ids)))
   exposed <- example_realistic_exposures(input)
   response_counts <- data.frame(item_id = input$data$design$items$item_id,
     n_valid = stats::rbinom(length(exposed), size = exposed,
@@ -155,15 +167,20 @@ example_realistic_sample <- function(input) {
       length(ids), replace = TRUE, prob = probabilities)))
   ages <- pmax(7.5, stats::rnorm(length(ids), 9.2, .55))
   ages[stats::runif(length(ids)) < .025] <- NA_real_
-  list(states = states, classes = classes, persons = persons, response_counts = response_counts,
+  result <- list(states = states, classes = classes, persons = persons, response_counts = response_counts,
+    condition_exclusions = condition_exclusions,
     response_definition = paste("Nvalid umfasst die bewertbaren Antworten der Auswertungspopulation.",
-      "Die synthetische Heftzuweisung begrenzt die vorgelegten Items; nicht vorgelegte",
+      "Die synthetische Zuweisung der Testversionen begrenzt die vorgelegten Items; nicht vorgelegte",
       "Items und nicht bewertbare Antworten werden nicht gez\u00e4hlt."),
     characteristics = list(age = list(label = "Alter (Jahre)", values = values(ages)),
       gender = category("Geschlecht", c("m\u00e4nnlich", "weiblich", "divers"), c(.489, .489, .004, .018)),
       family_language = category("Familiensprache", c("immer Deutsch",
         "Deutsch und eine andere Sprache", "meistens eine andere Sprache"), c(.64, .24, .10, .02)),
       changed_conditions = category("Ver\u00e4nderte Testbedingungen", c("ja", "nein"), c(.065, .915, .02))))
+  conditions <- result$characteristics$changed_conditions$values
+  conditions$value[conditions$person_id %in% extra_ids] <- "ja"
+  result$characteristics$changed_conditions$values <- conditions
+  result
 }
 
 example_realistic_main_test <- function(config, design) {

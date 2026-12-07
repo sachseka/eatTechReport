@@ -652,6 +652,14 @@ finalise_report_docx <- function(path, report = NULL) {
   settings_file <- file.path(directory, "word/settings.xml")
   if (file.exists(settings_file)) {
     settings <- xml2::read_xml(settings_file)
+    hyphens <- xml2::xml_find_first(settings, "w:autoHyphenation", ns)
+    if (inherits(hyphens, "xml_missing")) {
+      tab <- xml2::xml_find_first(settings, "w:defaultTabStop", ns)
+      hyphens <- if (inherits(tab, "xml_missing")) {
+        xml2::xml_add_child(settings, "w:autoHyphenation")
+      } else xml2::xml_add_sibling(tab, "w:autoHyphenation", .where = "after")
+    }
+    xml2::xml_set_attr(hyphens, "w:val", "true")
     xml2::xml_remove(xml2::xml_find_all(settings, "w:updateFields", ns))
     update <- xml2::xml_add_child(settings, "w:updateFields")
     xml2::xml_set_attr(update, "w:val", "true")
@@ -766,6 +774,10 @@ space_report_table <- function(table, styles, ns, points = 6) {
       existing <- report_paragraph_spacing(paragraph, styles, attribute, ns)
       is_caption <- side == "before" && role == "caption"
       gap <- if (is_caption) 40 else max(points * 20, existing)
+      if (side == "after" && has_content &&
+          length(xml2::xml_find_all(paragraph, "parent::w:body", ns))) {
+        gap <- max(gap, 240) # 12 pt before the prose that follows a table
+      }
       xml2::xml_set_attr(spacing, paste0("w:", attribute), as.character(gap))
       xml2::xml_set_attr(spacing, paste0("w:", attribute, "Autospacing"), "0")
     }

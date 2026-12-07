@@ -101,8 +101,8 @@ plot_performance <- function(input, scale_id, bandwidth = NULL, font_family = "s
   subtitle <- bquote(italic(N) == .(descriptives$n_persons) ~ " | " ~
                        italic(M) == .(format_number(descriptives$mean)) ~ " | " ~
                        italic(SD) == .(format_number(descriptives$sd)) ~ " | " ~
-                       .(descriptives$n_pv) ~ "PVs")
-  note <- performance_plot_note(input$config)
+                       .(descriptives$n_pv) ~ .(if (descriptives$n_pv == 1L) "PV" else "PVs"))
+  note <- performance_plot_note(input$config, scale_id)
 
   # Locally bound names keep ggplot's data-mask expressions visible to R checks.
   value <- density <- lower <- upper <- fill <- level_label <- NULL
@@ -155,13 +155,17 @@ plot_performance <- function(input, scale_id, bandwidth = NULL, font_family = "s
   plot
 }
 
-performance_plot_note <- function(config) {
+performance_plot_note <- function(config, scale_id = NULL) {
   note <- paste0("Die Angaben beziehen sich auf alle ausgewerteten Sch\u00fclerinnen und Sch\u00fcler ",
     "der jeweiligen Skala; es wurden keine Gewichte verwendet. Die Kompetenzstufenanteile ",
-    "wurden f\u00fcr jeden Plausible Value berechnet und anschlie\u00dfend gemittelt. ",
+    "wurden f\u00fcr jeden Plausible Value (PV) berechnet und anschlie\u00dfend gemittelt. ",
     "Rundungsbedingt k\u00f6nnen sich die Prozentanteile geringf\u00fcgig von 100,0 % unterscheiden.")
   if (identical(config$report$data_origin, "synthetic")) {
-    note <- paste0("Synthetisches Beispiel mit illustrativen Stufengrenzen. ", note)
+    scales <- if (is.null(scale_id)) config$scales else config$scales[scale_id]
+    illustrative <- all(vapply(scales, function(s) identical(s$cut_source, "illustrative_demo_only"),
+                               logical(1)))
+    note <- paste0(if (illustrative) "Synthetisches Beispiel mit illustrativen Stufengrenzen. "
+                   else "Synthetisches Beispiel. ", note)
   }
   note
 }
