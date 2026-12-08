@@ -216,9 +216,16 @@ Liegen Itemliste und Testplan als eigene Tabellen vor, kannst du sie über
 der Adapter dann auch die Unit-Item-Zuordnung ab.
 [Argumente der Design-Konvertierung](../reference/design_from_eatpreptba.html)
 
-### Design direkt in R anlegen {#design-direkt-in-r}
+### Beispielstruktur von `data$design` {#design-direkt-in-r}
+
+Der Import oben ist der Standardweg für Testcenter-Daten und befüllt
+`input$data$design`. Danach kannst du direkt mit der
+[Stichprobe](#datasample) weitermachen.
+Der folgende Code veranschaulicht die Struktur der sechs Tabellen mit
+simulierten Werten.
 
 ```{r}
+# Für das simulierte Gesamtbeispiel dieser Vignette
 input$data$design <- list(
   items = data.frame(
     item_id = c("P01", "P02", "N01"),
