@@ -10,7 +10,7 @@ test_that("complete examples keep the pilot-study summaries consistent", {
     expect_equal(summary$sample$totals$n_analysis_persons, 2)
     expect_equal(summary$sample$totals$n_participants, 4)
     expect_equal(summary$design$totals$n_items, nrow(input$data$design$items))
-    n_main_items <- length(unique(input$data$main_test$item_id))
+    n_main_items <- nrow(input$data$main_test$task_items)
     expect_equal(summary$main_test$totals$n_items, n_main_items)
     expect_equal(nrow(summary$main_test_stats$item_statistics), n_main_items)
   }
@@ -86,7 +86,7 @@ test_that("complete text editing includes the required main-test and final block
 test_that("invalid main-test selection and statistics prevent rendering", {
   input <- example_report(n_persons = 2L, n_pv = 1L)
   invalid <- input
-  invalid$data$main_test$module_type[1L] <- "unknown"
+  invalid$data$main_test$module_tasks$module_type[1L] <- "unknown"
   expect_error(render_report(invalid$config, invalid$data, output_dir = tempfile()), "module_type")
   invalid <- input
   invalid$data$main_test_stats$item_statistics$p_correct[1L] <- 2

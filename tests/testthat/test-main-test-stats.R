@@ -13,7 +13,7 @@ test_that("final item summaries use supplied affine item transformations", {
     expect_equal(stats::plogis((result$item_statistics$report_score - 500) / 100 -
                                 result$item_statistics$logit),
                  rep(0.625, nrow(result$item_statistics)))
-    expect_equal(nrow(result$item_statistics), length(unique(fixture$main_test$item_id)))
+    expect_equal(nrow(result$item_statistics), nrow(fixture$main_test$task_items))
     expect_gt(sum(result$module_statistics$n_items), nrow(result$item_statistics))
     expect_identical(result$transformations$target,
                      rep(c("person", "item"), length(unique(result$item_statistics$scale_id))))
@@ -26,16 +26,17 @@ test_that("module statistics distinguish reused items and mixed scale modules", 
   fixture <- main_results_fixture()
   fixture$data$item_statistics$p_correct <- seq_len(nrow(fixture$data$item_statistics)) / 10
   fixture$data$item_statistics$logit <- seq_len(nrow(fixture$data$item_statistics))
-  main <- fixture$main_test
-  extra <- main[main$module_id == "DH_BM", ]
+  module_tasks <- fixture$main_test$module_tasks
+  extra <- module_tasks[module_tasks$module_id == "DH_BM", ]
   module_fields <- c("module_id", "module_label", "module_type", "module_position", "duration_minutes")
-  extra[module_fields] <- main[match("DL_BM", main$module_id), module_fields]
+  extra[module_fields] <- module_tasks[match("DL_BM", module_tasks$module_id), module_fields]
   extra$task_position <- extra$task_position + 10
-  fixture$main_test <- rbind(main, extra)
+  fixture$main_test$module_tasks <- rbind(module_tasks, extra)
   result <- summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test)
+  module_items <- main_test_module_items(fixture$main_test)
   for (i in seq_len(nrow(result$module_statistics))) {
     row <- result$module_statistics[i, ]
-    ids <- fixture$main_test$item_id[fixture$main_test$module_id == row$module_id]
+    ids <- module_items$item_id[module_items$module_id == row$module_id]
     selected <- subset(result$item_statistics, item_id %in% ids & scale_id == row$scale_id)
     expect_equal(row$n_items, nrow(selected))
     expect_equal(row$mean_p_correct, mean(selected$p_correct))
@@ -50,13 +51,13 @@ test_that("summaries are stable under row and column reordering", {
   fixture <- main_results_fixture()
   expected <- summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test)
   reorder <- function(x) x[rev(seq_len(nrow(x))), rev(names(x)), drop = FALSE]
-  fixture$main_test <- reorder(fixture$main_test)
+  fixture$main_test <- lapply(fixture$main_test, reorder)
   fixture$data$item_statistics <- reorder(fixture$data$item_statistics)
   fixture$data$transformations <- reorder(fixture$data$transformations)
   fixture$data$definitions <- rev(fixture$data$definitions)
   expect_identical(summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test), expected)
   expect_identical(example_main_test_stats(fixture$config, fixture$main_test),
-                   example_main_test_stats(fixture$config, reorder(fixture$main_test)))
+                   example_main_test_stats(fixture$config, lapply(fixture$main_test, reorder)))
 })
 
 test_that("transformations require exactly both purposes for the used scales", {

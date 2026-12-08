@@ -10,8 +10,7 @@ report_conventions(
   infit_max,
   infit_exception_max,
   residual_correlation_abs = NULL,
-  dependent_item_weight = NULL,
-  p_correct_range = NULL
+  dependent_item_weight = NULL
 )
 }
 \arguments{
@@ -30,12 +29,9 @@ threshold for dependent linking items. The threshold is inclusive.}
 
 \item{dependent_item_weight}{Optional multiplicative linking weight in
 \verb{(0, 1]}. Supply both linking arguments together, or neither.}
-
-\item{p_correct_range}{Optional pair of lower and upper proportions correct
-used as a study-specific selection guideline, in ascending order in \verb{[0, 1]}.}
 }
 \value{
-A list containing \code{item_selection} and, when supplied, \code{linking} or \code{p_correct}.
+A list containing \code{item_selection} and, when supplied, \code{linking}.
 Assign the result to \code{input$config$conventions}.
 }
 \description{

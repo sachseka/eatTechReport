@@ -18,27 +18,12 @@ home:
     Pilotierung, Haupttestmodule, Itemkennwerte und Umrechnungsformeln.
 navbar:
   structure:
-    left: [intro, reference, articles, news]
+    left: [intro, reference, news]
     right: [search, github, lightswitch]
   components:
     intro:
-      text: Einstieg
-      href: articles/einstieg.html
-    articles:
-      text: Anleitungen
-      menu:
-        - text: Realdaten anbinden
-          href: articles/realdaten.html
-        - text: Testdesign und Stichprobe
-          href: articles/pilotierung.html
-        - text: Kompetenzkennwerte und PVs
-          href: articles/leistung.html
-        - text: Haupttest-Auswahl und Module
-          href: articles/haupttest.html
-        - text: Auswertungskonventionen
-          href: articles/konventionen.html
-        - text: Word-Bericht und Textredaktion
-          href: articles/textredaktion.html
+      text: Realdaten anbinden
+      href: articles/realdaten.html
 reference:
   - title: Beispieldaten und Eingaben
     contents:
@@ -63,10 +48,4 @@ articles:
   - title: Arbeiten mit eatTechReport
     navbar: ~
     contents:
-      - einstieg
       - realdaten
-      - pilotierung
-      - haupttest
-      - konventionen
-      - leistung
-      - textredaktion

@@ -87,7 +87,7 @@ config <- list(
   Ein Dateiname oder Pfad kann Teil des Vermerks sein. Das Paket verwendet die
   Angabe als Text.
 - **`performance`.** Übernimm die gezeigten Werte für die ungewichtete
-  Auswertung der Personen in `data$pvs`. [Kompetenzkennwerte und PVs](leistung.html)
+  Auswertung der Personen in `data$pvs`.
 
 ### Mehrere Bereiche in Deutsch
 
@@ -124,9 +124,6 @@ config$conventions <- list(
     infit_exception_max = 1.25
   )
 )
-# Optionaler Richtbereich aus dem Deutsch-Bericht
-# config$conventions$p_correct <- list(minimum = 0.05, maximum = 0.95)
-
 config$editorial <- list(
   study_period = "Mai und Juni 2026",
   changed_conditions_included = FALSE,  # TRUE bei Einbezug veränderter Testbedingungen
@@ -141,15 +138,14 @@ config$editorial <- list(
 ```
 
 - **`conventions`.** Wenn du den Block angibst, sind alle vier Schwellen in
-  `item_selection` erforderlich. Die Grenzen in `p_correct` sind Anteile von
-  0 bis 1. [Auswertungskonventionen](konventionen.html)
+  `item_selection` erforderlich. [Weitere Konventionen](../reference/report_conventions.html)
 - **`editorial`.** `reliability_item_set` benennt die Bezugsgruppe der bereits
   berechneten Kodierkennwerte. Standard ist `"pilot_without_anchors"` für alle
   pilotierten Items außer den Ankeritems. `"all_pilot_items"` schließt die
   Ankeritems ein, `"main_test_items"` steht für die Haupttestauswahl.
   `reliability_by_scale` enthält höchstens eine Zeile je Skala. Bei den beiden
   Pilotgruppen ist `reliability_description` optional.
-  [Word-Bericht und Textredaktion](textredaktion.html)
+  [Weitere Textangaben](../reference/report_editorial.html)
 
 ## `data$pvs`
 
@@ -228,7 +224,6 @@ input$data$design <- list(
 - Verwende `assignment_unit = "person"`, wenn die Version innerhalb der Klasse
   einzelnen Personen zugeteilt wird. Halte in `assignment_description` die
   tatsächliche Regel fest, etwa eine abwechselnde oder zufällige Verteilung.
-  [Testdesign und Stichprobe](pilotierung.html)
 
 ### Design aus eatPrepTBA übernehmen {#design-aus-eatpreptba}
 
@@ -301,7 +296,6 @@ die Kategorien aus deinem Codebuch. Als Faktor kannst du deren Reihenfolge
 vorgeben. In `altered_conditions_reason` kannst du den Grund dokumentieren,
 wenn eine teilnehmende Person wegen veränderter Testbedingungen aus der
 Auswertung ausgeschlossen wurde und deshalb keine PVs hat.
-[Testdesign und Stichprobe](pilotierung.html)
 
 ## `data$class_counts` (optional)
 
@@ -343,39 +337,47 @@ brauchst, entferne ihn mit `input$data$class_counts <- NULL` beziehungsweise
 
 ## `data$main_test`
 
-Trage pro Kombination aus Modul und Item eine Zeile ein.
+Ordne in `module_tasks` die Aufgaben den Modulen zu. Liste in `task_items`
+die Items je Aufgabe auf. Beide Tabellen verwenden dieselbe `task_id`.
 
 ```{r}
-input$data$main_test <- data.frame(
-  module_id = "M01", module_label = "Basismodul",
-  module_type = "base",  # auch "supplement" oder "domain"
-  module_position = 1L, duration_minutes = 20,
-  task_id = "AT01", task_label = "Beispielaufgabe", task_position = 1L,
-  item_id = "HT01", item_position = 1L,
-  domain_id = "MG",  # aus config$domains$domain_id
-  level_label = "II",  # optional, aus level_labels der zugehörigen Skala
-  pilot_year = 2025L  # optional, NA bei unbekannter Herkunft
+input$data$main_test <- list(
+  module_tasks = data.frame(
+    module_id = c("M01", "M02"),
+    module_label = c("Basismodul", "Ergänzungsmodul"),
+    module_type = c("base", "supplement"),  # auch "domain"
+    module_position = 1:2, duration_minutes = c(20, 15),
+    task_id = c("AT01", "AT02"), task_label = c("Längen vergleichen", "Muster fortsetzen"),
+    task_position = c(1L, 1L),  # Position der Aufgabe innerhalb ihres Moduls
+    domain_id = c("MG", "MS")  # aus config$domains$domain_id
+  ),
+  task_items = data.frame(
+    task_id = c("AT01", "AT02"), item_id = c("HT01", "HT02"),
+    item_position = c(1L, 1L),  # Position des Items innerhalb seiner Aufgabe
+    level_label = c("II", "Ib"),  # optional, aus level_labels der zugehörigen Skala
+    pilot_year = c(2025L, 2026L)  # optional, NA bei unbekannter Herkunft
+  )
 )
 ```
 
-- Wiederhole die Modulbezeichnung, den Typ, die Position und die Dauer je
-  `module_id` einheitlich. `task_position` ordnet Aufgaben im Modul und
-  `item_position` die Items innerhalb ihrer Aufgabe.
-- Gehört ein Item zu mehreren Modulen, verwende überall dieselbe `item_id`,
-  Aufgabe und Domäne. Auch der Titel und die Domäne bleiben je Aufgabe
-  einheitlich.
-- Für Stufengrafiken braucht jedes Item ein `level_label`. Mit `pilot_year`
-  kannst du die Herkunft berichten. Mehrere Jahre je Item kannst du als
-  Listenspalte mit einem Jahresvektor pro Zeile angeben, zum Beispiel
-  `pilot_year = I(list(c(2024L, 2025L)))` für eine Zeile. Stufe und Pilotierungsjahre
-  gelten jeweils für das Item in allen Modulen. [Haupttest-Auswahl und Module](haupttest.html)
+- Wiederhole in `module_tasks` die Modulbezeichnung, den Typ, die Position
+  und die Dauer je `module_id` einheitlich. Bei wiederverwendeten Aufgaben
+  bleiben Titel und Domäne je `task_id` gleich.
+- In `task_items` steht jedes Item einmal. Ein Modul übernimmt die Items
+  seiner Aufgaben in der Reihenfolge von `item_position`. Für Teilaufgaben
+  kannst du in `module_tasks` die Listenspalte `item_ids` ergänzen. Ein
+  Zeichenvektor gibt die ausgewählten Items in der gewünschten Reihenfolge an.
+  Ein leeres Element übernimmt alle Items der Aufgabe.
+- Für Stufengrafiken braucht jedes Item ein `level_label`. `pilot_year`
+  dokumentiert das Jahr der Erprobung. Für mehrere Jahre je Item kannst du
+  die Spalte als Liste von Jahresvektoren anlegen.
 
 ## `data$main_test_stats`
 
 ```{r}
 input$data$main_test_stats <- list(
   item_statistics = data.frame(
-    item_id = "HT01", p_correct = 0.62, logit = 0.40
+    item_id = c("HT01", "HT02"), p_correct = c(0.62, 0.70), logit = c(0.40, -0.25)
   ),
   transformations = data.frame(
     scale_id = "MO",
@@ -403,7 +405,6 @@ und `slope = 50` liegt auf der Berichtsskala bei `500 + 50 * 0.40 = 520`.
 Das Paket berechnet damit die Itemschwierigkeiten auf der Berichtsskala.
 Die Personenkoeffizienten dokumentieren im Bericht die Referenzwerte der
 Umrechnung. Die Personen-PVs lieferst du bereits auf der Berichtsskala.
-[Haupttest-Auswahl und Module](haupttest.html)
 
 ## Prüfen und ausgeben
 
@@ -423,16 +424,34 @@ str(input$data, vec.len = 1L)
 </details>
 
 Vergleiche vor dem Rendern die Kennwerte und Fallzahlen in `ergebnis` mit deiner
-Auswertung.
+Auswertung. Zum Prüfen einzelner Grafiken gibt es
+[PV-Verteilungen](../reference/plot_performance.html) und
+[Itemverteilungen nach Kompetenzstufen](../reference/plot_item_levels.html).
+
+### Bericht erstellen und Text bearbeiten
+
+Für den Word-Export muss Quarto installiert sein. Das Paket bringt eine
+Word-Vorlage mit. Für eigene Formulierungen legt `edit_report_texts()`
+bearbeitbare `.qmd`-Dateien an. Lass vorhandene R-Ausdrücke und
+Überschriftenanker in den Textbausteinen stehen.
+
+```{r}
+#| eval: false
+edit_report_texts("lokal/redaktion")
+# Texte in lokal/redaktion bearbeiten und den Bericht erneut erstellen
+```
 
 ```{r}
 #| eval: false
 bericht <- render_report(
   config = input$config, data = input$data,
-  output_dir = "lokal/realdaten/probelauf"
+  output_dir = "lokal/realdaten/probelauf",
+  text_dir = "lokal/redaktion"  # Standard: NULL für die mitgelieferten Texte
 )
 bericht$path
 ```
 
 Verwende einen privaten Ausgabeordner. `archive/inputs.rds` enthält das gesamte
-Eingabeobjekt einschließlich der Personen-PVs.
+Eingabeobjekt einschließlich der Personen-PVs. Unter Windows kann Word das
+Inhaltsverzeichnis und die Seitenzahlen aktualisieren.
+[Optionen für den Word-Export](../reference/render_report.html)

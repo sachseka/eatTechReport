@@ -15,7 +15,7 @@
 #'   counts shown; `scale_id` and `by` identify the selected view.
 #'   `suggested_height_cm` provides a useful height when saving at 15.5 cm width.
 #'   `data_origin` records whether the supplied input is synthetic or observed.
-#' @details Requires the optional `data$main_test$level_label` column with a
+#' @details Requires the optional `data$main_test$task_items$level_label` column with a
 #'   consistent level assignment for each selected item. Assignments are supplied by
 #'   the upstream analysis; the function does not infer them from person PVs,
 #'   item difficulties or reporting-scale cuts. Counts include empty levels in
@@ -42,7 +42,7 @@ plot_item_levels <- function(input, scale_id, by = c("selection", "module"),
   }
   results <- summarise_report_input(input)
   if (is.null(results$main_test$item_levels)) {
-    stop("Fuer Itemgrafiken wird data$main_test$level_label mit gelieferten Stufenzuordnungen benoetigt.",
+    stop("Fuer Itemgrafiken wird data$main_test$task_items$level_label mit gelieferten Stufenzuordnungen benoetigt.",
          call. = FALSE)
   }
   if (!is.character(scale_id) || length(scale_id) != 1L || is.na(scale_id) ||

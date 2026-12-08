@@ -31,18 +31,18 @@ test_that("study-sized synthetic designs have coherent exposure and module count
     expect_gt(nrow(input$data$sample), 2400L)
     expect_true(anyNA(input$data$sample$age))
     main <- input$data$main_test
-    expect_s3_class(main, "data.frame")
-    n_main_items <- length(unique(main$item_id))
+    expect_named(main, c("module_tasks", "task_items"))
+    n_main_items <- nrow(main$task_items)
     expect_gte(n_main_items, 70L)
-    expect_gt(nrow(main), n_main_items)
-    current <- vapply(main$pilot_year, function(years) input$config$report$pilot_year %in% years,
-                      logical(1))
-    current <- unique(main$item_id[current])
-    expect_true(all(current %in% design$items$item_id))
-    expect_true(any(!main$item_id %in% design$items$item_id))
+    n_module_items <- sum(table(main$task_items$task_id)[main$module_tasks$task_id])
+    expect_gt(n_module_items, n_main_items)
+    current <- vapply(main$task_items$pilot_year,
+                      function(years) input$config$report$pilot_year %in% years, logical(1))
+    expect_true(all(main$task_items$item_id[current] %in% design$items$item_id))
+    expect_true(any(!main$task_items$item_id %in% design$items$item_id))
     summary <- summarise_report_input(input)
     expect_equal(sum(summary$main_test$item_levels$selection$n_items), n_main_items)
-    expect_equal(sum(summary$main_test$item_levels$modules$n_items), nrow(main))
+    expect_equal(sum(summary$main_test$item_levels$modules$n_items), n_module_items)
     # The example supplies assignments that agree with its artificial scores;
     # the report still consumes these assignments without deriving real ones.
     scores <- summary$main_test_stats$item_statistics
@@ -50,7 +50,7 @@ test_that("study-sized synthetic designs have coherent exposure and module count
       selected <- scores[scores$scale_id == scale, ]
       expected <- input$config$scales[[scale]]$level_labels[
         findInterval(selected$report_score, input$config$scales[[scale]]$cuts) + 1L]
-      expect_identical(main$level_label[match(selected$item_id, main$item_id)], expected)
+      expect_identical(main$task_items$level_label[match(selected$item_id, main$task_items$item_id)], expected)
     }
   }
 })

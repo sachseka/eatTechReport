@@ -36,7 +36,7 @@ Draw item counts for a scale's complete main-test selection or compare its
 test modules in one grouped bar chart. Counts use the supplied assignments.
 }
 \details{
-Requires the optional \code{data$main_test$level_label} column with a
+Requires the optional \code{data$main_test$task_items$level_label} column with a
 consistent level assignment for each selected item. Assignments are supplied by
 the upstream analysis; the function does not infer them from person PVs,
 item difficulties or reporting-scale cuts. Counts include empty levels in

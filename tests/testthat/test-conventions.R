@@ -38,6 +38,9 @@ test_that("conventions reject malformed blocks and ambiguous field names", {
   bad$extra <- 1
   expect_error(validate_report_conventions(bad), "Konventionen")
   bad <- valid
+  bad$p_correct <- list(minimum = 0.05, maximum = 0.95)
+  expect_error(validate_report_conventions(bad), "Konventionen")
+  bad <- valid
   bad$item_selection <- bad$item_selection[-1L]
   expect_error(validate_report_conventions(bad), "item_selection")
   bad <- valid
@@ -97,13 +100,4 @@ test_that("convention text distinguishes supplied values from missing placeholde
   expect_error(report_convention_value(config, "item_selection", "infit_max", "Ziel", 1.5), "digits")
   config$conventions$item_selection$infit_max <- NA_real_
   expect_error(report_convention_value(config, "item_selection", "infit_max", "Ziel"), "endliche Zahl")
-})
-
-test_that("a study-specific range of proportions correct is optional and bounded", {
-  inputs <- function(range) report_conventions(.25, .10, 1.10, 1.25, p_correct_range = range)
-  expect_null(inputs(NULL)$p_correct)
-  expect_identical(inputs(c(.05, .95))$p_correct, list(minimum = .05, maximum = .95))
-  for (bad in list(1, matrix(c(0, 1)), "0.95", c(0, NA), c(.95, .05), c(-.1, 1), c(0, 1.5))) {
-    expect_error(inputs(bad))
-  }
 })

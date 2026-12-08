@@ -29,15 +29,17 @@ Optional \code{config$conventions}, created with \code{\link[=report_conventions
 supplies thresholds for report text.
 Optional \code{config$editorial}, created with \code{\link[=report_editorial]{report_editorial()}}, supplies
 study-specific text values and explicit statements about procedures.
-\code{data$main_test} is a data frame with one row per item and module.
-Supply \code{module_id}, \code{module_label}, \code{module_type}, \code{module_position},
-\code{duration_minutes}, \code{task_id}, \code{task_label}, \code{task_position},
-\code{item_id}, \code{item_position} and \code{domain_id}. Use the same metadata
-each time a module, task or item occurs. The selected items can include
-items piloted in earlier years. Optional \code{pilot_year} records one year
-per row or uses a list column for items piloted in multiple years.
-Optional \code{level_label} supplies the upstream competence-level assignment
-for every selected item and enables the corresponding figures.
+\code{data$main_test} contains two data frames joined by \code{task_id}.
+\code{module_tasks} has one row per module and task with \code{module_id},
+\code{module_label}, \code{module_type}, \code{module_position}, \code{duration_minutes},
+\code{task_id}, \code{task_label}, \code{task_position} and \code{domain_id}. For partial
+tasks, the optional list column \code{item_ids} gives the included items in
+presentation order. An empty entry uses all items of the task.
+\code{task_items} has one row per item with \code{task_id}, \code{item_id} and
+\code{item_position}. Optional \code{pilot_year} records one year per item or
+uses a list column for items piloted in multiple years. Optional
+\code{level_label} supplies the upstream competence-level assignment for each
+selected item and enables the corresponding figures.
 \code{data$main_test_stats} contains complete item statistics, explicitly
 supplied affine transformations for persons and items, and their definitions.
 Item statistics contain finite \code{logit} values and \code{p_correct} values

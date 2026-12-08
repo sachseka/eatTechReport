@@ -35,12 +35,6 @@ if (is.null(config$conventions)) {
       "; begründete Ausnahmen waren bis ", threshold("infit_exception_max"),
       " möglich. Bei einem Infit unter 1 liegen die Antworten im gewichteten Mittel ",
       "näher an den Modellvorhersagen als erwartet.\n\n", sep = "")
-  if (!is.null(config$conventions$p_correct)) {
-    cat("Für diesen Durchgang wurde eine Lösungshäufigkeit zwischen ",
-        eatTechReport:::report_convention_value(config, "p_correct", "minimum", "Untergrenze"),
-        " und ", eatTechReport:::report_convention_value(config, "p_correct", "maximum", "Obergrenze"),
-        " angestrebt.\n\n", sep = "")
-  }
 }
 ```
 

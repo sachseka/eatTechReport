@@ -2,22 +2,20 @@
 # Module positions order the presentation; they do not compose a test booklet.
 validate_main_test_data <- function(data, config) {
   fail <- function(message) stop(message, call. = FALSE)
-  required <- c("module_id", "module_label", "module_type", "module_position",
-                "duration_minutes", "task_id", "task_label", "task_position",
-                "item_id", "item_position", "domain_id")
-  optional <- c("level_label", "pilot_year")
-  if (!is.data.frame(data) || !nrow(data) || anyDuplicated(names(data)) ||
-      !all(required %in% names(data)) || any(!names(data) %in% c(required, optional))) {
-    fail(paste0("data$main_test braucht eine nichtleere Tabelle mit: ",
-                paste(required, collapse = ", "), ". Optional: ",
-                paste(optional, collapse = ", "), "."))
-  }
-  data <- as.data.frame(data)
-  fields <- setdiff(names(data), "pilot_year")
-  if (any(vapply(data[fields], function(column) {
-    !is.atomic(column) || !is.null(dim(column)) || length(column) != nrow(data)
-  }, logical(1)))) {
-    fail("data$main_test braucht eindimensionale Spalten mit einem Wert je Zeile.")
+  table <- function(value, fields, optional, nested, name) {
+    if (!is.data.frame(value) || !nrow(value) || anyDuplicated(names(value)) ||
+        !all(fields %in% names(value)) || any(!names(value) %in% c(fields, optional))) {
+      fail(paste0("main_test$", name, " braucht eine nichtleere Tabelle mit: ",
+                  paste(fields, collapse = ", "), ". Optional: ",
+                  paste(optional, collapse = ", "), "."))
+    }
+    value <- as.data.frame(value)
+    columns <- value[setdiff(names(value), nested)]
+    if (any(vapply(columns, function(column) !is.atomic(column) || !is.null(dim(column)) ||
+                   length(column) != nrow(value), logical(1)))) {
+      fail(paste0("main_test$", name, " braucht eindimensionale Spalten mit einem Wert je Zeile."))
+    }
+    value
   }
   strings <- function(value, label, unique = FALSE) {
     if (!is.character(value) || !is.null(dim(value)) || anyNA(value) ||
@@ -34,6 +32,18 @@ validate_main_test_data <- function(data, config) {
     }
   }
   key <- function(...) paste(..., sep = "\r")
+  required <- c("module_tasks", "task_items")
+  if (!is.list(data) || is.data.frame(data) || anyDuplicated(names(data)) ||
+      !setequal(names(data), required)) {
+    fail("data$main_test braucht genau die Tabellen module_tasks und task_items.")
+  }
+  tasks <- table(data$module_tasks,
+                 c("module_id", "module_label", "module_type", "module_position",
+                   "duration_minutes", "task_id", "task_label", "task_position", "domain_id"),
+                 optional = "item_ids", nested = "item_ids", name = "module_tasks")
+  items <- table(data$task_items, c("task_id", "item_id", "item_position"),
+                 optional = c("level_label", "pilot_year"), nested = "pilot_year", name = "task_items")
+
   if (!is.list(config) || !is.data.frame(config$domains) ||
       !all(c("domain_id", "scale_id") %in% names(config$domains)) ||
       !nrow(config$domains)) {
@@ -46,86 +56,93 @@ validate_main_test_data <- function(data, config) {
   }
   integers(config$report$main_year, "config$report$main_year")
 
-  for (field in c("item_id", "task_id", "task_label", "domain_id", "module_id",
-                  "module_label", "module_type")) {
-    strings(data[[field]], paste0("main_test$", field))
+  for (field in c("task_id", "task_label", "domain_id", "module_id", "module_label", "module_type")) {
+    strings(tasks[[field]], paste0("main_test$module_tasks$", field))
   }
-  if (any(!data$domain_id %in% config$domains$domain_id)) {
-    fail("main_test$domain_id enthaelt unbekannte IDs.")
+  strings(items$task_id, "main_test$task_items$task_id")
+  strings(items$item_id, "main_test$task_items$item_id", unique = TRUE)
+  if (any(!tasks$domain_id %in% config$domains$domain_id)) {
+    fail("main_test$module_tasks$domain_id enthaelt unbekannte IDs.")
   }
-  if (anyDuplicated(key(data$module_id, data$item_id))) {
-    fail("main_test enthaelt doppelte Modul-Item-Zuordnungen.")
+  if (!setequal(tasks$task_id, items$task_id)) {
+    fail("main_test$module_tasks und task_items muessen dieselben task_id enthalten.")
   }
-  if (anyDuplicated(main_test_items(data)$item_id)) {
-    fail("main_test braucht je item_id dieselbe task_id, task_label und domain_id.")
+  if (anyDuplicated(unique(tasks[c("task_id", "task_label", "domain_id")])$task_id)) {
+    fail("main_test$module_tasks braucht je task_id dieselbe task_label und domain_id.")
   }
-  tasks <- unique(data[c("task_id", "task_label", "domain_id")])
-  if (anyDuplicated(tasks$task_id)) {
-    fail("main_test braucht je task_id dieselbe task_label und domain_id.")
+  if (!all(tasks$module_type %in% c("base", "supplement", "domain"))) {
+    fail("main_test$module_tasks$module_type erlaubt nur: base, supplement, domain.")
   }
-  if (any(!data$module_type %in% c("base", "supplement", "domain"))) {
-    fail("main_test$module_type erlaubt nur: base, supplement, domain.")
+  for (field in c("module_position", "task_position")) {
+    integers(tasks[[field]], paste0("main_test$module_tasks$", field))
   }
-  for (field in c("module_position", "task_position", "item_position")) {
-    integers(data[[field]], paste0("main_test$", field))
-  }
-  minutes <- data$duration_minutes
+  integers(items$item_position, "main_test$task_items$item_position")
+  minutes <- tasks$duration_minutes
   if (!is.numeric(minutes) || is.complex(minutes) || any(!is.finite(minutes) | minutes < 0)) {
-    fail("main_test$duration_minutes braucht endliche, nichtnegative Minuten.")
+    fail("main_test$module_tasks$duration_minutes braucht endliche, nichtnegative Minuten.")
   }
   modules <- main_test_modules(data)
   if (anyDuplicated(modules$module_id)) {
-    fail("main_test braucht je module_id dieselbe module_label, module_type, module_position und duration_minutes.")
+    fail("main_test$module_tasks braucht je module_id dieselbe module_label, module_type, module_position und duration_minutes.")
   }
   if (anyDuplicated(modules$position)) {
-    fail("main_test enthaelt doppelte Modulpositionen.")
+    fail("main_test$module_tasks enthaelt doppelte Modulpositionen.")
   }
-  task_positions <- unique(data[c("module_id", "task_id", "task_position")])
-  if (anyDuplicated(key(task_positions$module_id, task_positions$task_id))) {
-    fail("main_test braucht je Modul und Aufgabe genau eine task_position.")
+  if (anyDuplicated(key(tasks$module_id, tasks$task_id))) {
+    fail("main_test$module_tasks enthaelt doppelte Modul-Aufgaben-Zuordnungen.")
   }
-  if (anyDuplicated(key(task_positions$module_id, task_positions$task_position))) {
-    fail("main_test enthaelt doppelte Aufgabenpositionen innerhalb eines Moduls.")
+  if (anyDuplicated(key(tasks$module_id, tasks$task_position))) {
+    fail("main_test$module_tasks enthaelt doppelte Aufgabenpositionen innerhalb eines Moduls.")
   }
-  if (anyDuplicated(key(data$module_id, data$task_id, data$item_position))) {
-    fail("main_test enthaelt doppelte Itempositionen innerhalb einer Modul-Aufgabe.")
+  if (anyDuplicated(key(items$task_id, items$item_position))) {
+    fail("main_test$task_items enthaelt doppelte Itempositionen innerhalb einer Aufgabe.")
   }
-  if ("pilot_year" %in% names(data)) {
-    years <- data$pilot_year
+  if ("item_ids" %in% names(tasks)) {
+    selections <- tasks$item_ids
+    if (!is.list(selections) || !is.null(dim(selections)) || length(selections) != nrow(tasks)) {
+      fail("main_test$module_tasks$item_ids braucht eine Listenspalte mit Item-IDs.")
+    }
+    for (i in seq_len(nrow(tasks))) {
+      ids <- selections[[i]]
+      if (!length(ids)) next
+      strings(ids, "main_test$module_tasks$item_ids", unique = TRUE)
+      if (!all(ids %in% items$item_id[items$task_id == tasks$task_id[i]])) {
+        fail("main_test$module_tasks$item_ids darf nur IDs der jeweiligen Aufgabe enthalten.")
+      }
+    }
+    selected <- unlist(main_test_item_rows(tasks, items), use.names = FALSE)
+    if (!all(seq_len(nrow(items)) %in% selected)) {
+      fail("Jedes Item aus main_test$task_items muss in mindestens einem Modul verwendet werden.")
+    }
+  }
+  if ("pilot_year" %in% names(items)) {
+    years <- items$pilot_year
     valid_years <- function(value) {
       (is.numeric(value) || (is.logical(value) && all(is.na(value)))) &&
         !is.complex(value) && is.null(dim(value)) && !any(is.nan(value)) &&
         all(is.na(value) | (is.finite(value) & value >= 1 &
           value <= .Machine$integer.max & value == floor(value)))
     }
-    if (!is.null(dim(years)) || length(years) != nrow(data) ||
+    if (!is.null(dim(years)) || length(years) != nrow(items) ||
         !all(vapply(as.list(years), valid_years, logical(1)))) {
-      fail("main_test$pilot_year braucht positive ganze Jahreszahlen oder NA.")
+      fail("main_test$task_items$pilot_year braucht positive ganze Jahreszahlen oder NA.")
     }
-    years <- main_test_pilot_years(data)
-    if (any(unlist(years, use.names = FALSE) > config$report$main_year)) {
-      fail("main_test$pilot_year darf nicht nach main_year liegen.")
-    }
-    year_keys <- vapply(years, paste, character(1), collapse = ",")
-    if (anyDuplicated(unique(data.frame(item_id = data$item_id, year_keys))$item_id)) {
-      fail("main_test braucht je item_id dieselben Angaben zu pilot_year.")
+    if (any(unlist(main_test_pilot_years(items), use.names = FALSE) > config$report$main_year)) {
+      fail("main_test$task_items$pilot_year darf nicht nach main_year liegen.")
     }
   }
-  if ("level_label" %in% names(data)) {
-    strings(data$level_label, "main_test$level_label")
-    levels <- unique(data[c("item_id", "level_label")])
-    if (anyDuplicated(levels$item_id)) {
-      fail("main_test braucht je item_id dieselbe level_label.")
-    }
-    item_scales <- config$domains$scale_id[match(data$domain_id, config$domains$domain_id)]
+  if ("level_label" %in% names(items)) {
+    strings(items$level_label, "main_test$task_items$level_label")
+    item_domains <- tasks$domain_id[match(items$task_id, tasks$task_id)]
+    item_scales <- config$domains$scale_id[match(item_domains, config$domains$domain_id)]
     for (scale_id in unique(item_scales)) {
       labels <- config$scales[[scale_id]]$level_labels
       if (is.null(labels) || !length(labels)) {
         fail(paste0("config$scales$", scale_id, "$level_labels muss Stufenbezeichnungen enthalten."))
       }
       strings(labels, paste0("config$scales$", scale_id, "$level_labels"), TRUE)
-      if (any(!data$level_label[item_scales == scale_id] %in% labels)) {
-        fail(paste0("main_test$level_label enthaelt unbekannte Stufen fuer Skala ",
+      if (any(!items$level_label[item_scales == scale_id] %in% labels)) {
+        fail(paste0("main_test$task_items$level_label enthaelt unbekannte Stufen fuer Skala ",
                     scale_id, "."))
       }
     }
@@ -134,30 +151,58 @@ validate_main_test_data <- function(data, config) {
 }
 
 main_test_items <- function(data) {
-  items <- unique(as.data.frame(data)[c("item_id", "task_id", "task_label", "domain_id")])
-  rownames(items) <- NULL
-  items
+  tasks <- data$module_tasks
+  items <- data$task_items
+  i <- match(items$task_id, tasks$task_id)
+  data.frame(item_id = items$item_id, task_id = items$task_id,
+             task_label = tasks$task_label[i], domain_id = tasks$domain_id[i],
+             stringsAsFactors = FALSE)
 }
 
 main_test_modules <- function(data) {
-  modules <- unique(as.data.frame(data)[c("module_id", "module_label", "module_type",
-                                        "module_position", "duration_minutes")])
+  modules <- unique(as.data.frame(data$module_tasks)[
+    c("module_id", "module_label", "module_type", "module_position", "duration_minutes")])
   names(modules) <- c("module_id", "label", "module_type", "position", "duration_minutes")
   modules <- modules[order(modules$position), , drop = FALSE]
   rownames(modules) <- NULL
   modules
 }
 
-main_test_pilot_years <- function(data) {
-  if (!"pilot_year" %in% names(data)) return(rep(list(integer()), nrow(data)))
-  lapply(as.list(data$pilot_year), function(years) sort(unique(as.integer(years[!is.na(years)]))))
+main_test_item_rows <- function(tasks, items) {
+  ordered <- order(items$item_position)
+  by_task <- split(ordered, items$task_id[ordered])
+  rows <- unname(by_task[tasks$task_id])
+  ids <- tasks[["item_ids"]]
+  selected <- which(lengths(ids) > 0L)
+  rows[selected] <- lapply(ids[selected], match, table = items$item_id)
+  rows
+}
+
+main_test_module_items <- function(data) {
+  tasks <- as.data.frame(data$module_tasks)
+  items <- as.data.frame(data$task_items)
+  rows <- main_test_item_rows(tasks, items)
+  task_rows <- rep(seq_len(nrow(tasks)), lengths(rows))
+  item_rows <- unlist(rows, use.names = FALSE)
+  result <- cbind(tasks[task_rows, setdiff(names(tasks), "item_ids"), drop = FALSE],
+                  items[item_rows, setdiff(names(items), "task_id"), drop = FALSE])
+  selected <- task_rows %in% which(lengths(tasks[["item_ids"]]) > 0L)
+  result$item_position[selected] <- sequence(lengths(rows))[selected]
+  rownames(result) <- NULL
+  result
+}
+
+main_test_pilot_years <- function(items) {
+  if (!"pilot_year" %in% names(items)) return(rep(list(integer()), nrow(items)))
+  lapply(as.list(items$pilot_year), function(years) sort(unique(as.integer(years[!is.na(years)]))))
 }
 
 summarise_main_test_data <- function(data, config) {
   validate_main_test_data(data, config)
-  data <- as.data.frame(data)
   items <- main_test_items(data)
   modules <- main_test_modules(data)
+  task_items <- data$task_items
+  module_items <- main_test_module_items(data)
   pool <- do.call(rbind, lapply(seq_len(nrow(config$domains)), function(i) {
     selected <- items[items$domain_id == config$domains$domain_id[i], , drop = FALSE]
     data.frame(domain_id = config$domains$domain_id[i],
@@ -167,7 +212,7 @@ summarise_main_test_data <- function(data, config) {
   }))
   module_rows <- task_rows <- vector("list", nrow(modules))
   for (i in seq_len(nrow(modules))) {
-    selected <- data[data$module_id == modules$module_id[i], , drop = FALSE]
+    selected <- module_items[module_items$module_id == modules$module_id[i], , drop = FALSE]
     selected <- selected[order(selected$task_position, selected$item_position), , drop = FALSE]
     domains <- config$domains[config$domains$domain_id %in% selected$domain_id, , drop = FALSE]
     module_rows[[i]] <- data.frame(
@@ -183,7 +228,7 @@ summarise_main_test_data <- function(data, config) {
                  stringsAsFactors = FALSE)
     }))
   }
-  item_years <- main_test_pilot_years(data)[match(items$item_id, data$item_id)]
+  item_years <- main_test_pilot_years(task_items)
   years <- sort(unique(as.integer(unlist(item_years, use.names = FALSE))))
   year_counts <- vapply(years, function(year) {
     selected <- vapply(item_years, function(value) year %in% value, logical(1))
@@ -202,10 +247,10 @@ summarise_main_test_data <- function(data, config) {
   for (name in names(result)[vapply(result, is.data.frame, logical(1))]) {
     rownames(result[[name]]) <- NULL
   }
-  if ("level_label" %in% names(data)) {
+  if ("level_label" %in% names(task_items)) {
     # These are supplied item assignments, not levels inferred from person cuts.
     item_scales <- config$domains$scale_id[match(items$domain_id, config$domains$domain_id)]
-    assigned <- data$level_label[match(items$item_id, data$item_id)]
+    assigned <- task_items$level_label
     scale_ids <- unique(config$domains$scale_id[config$domains$scale_id %in% item_scales])
     selection_levels <- module_levels <- list()
     for (scale_id in scale_ids) {
@@ -216,7 +261,7 @@ summarise_main_test_data <- function(data, config) {
         n_items = tabulate(match(assigned[selected], labels), nbins = length(labels)),
         stringsAsFactors = FALSE)
       for (module_id in modules$module_id) {
-        ids <- data$item_id[data$module_id == module_id]
+        ids <- module_items$item_id[module_items$module_id == module_id]
         module_selected <- selected[items$item_id[selected] %in% ids]
         if (!length(module_selected)) next
         module_levels[[length(module_levels) + 1L]] <- data.frame(
@@ -233,6 +278,26 @@ summarise_main_test_data <- function(data, config) {
     })
   }
   result
+}
+
+# Convert the synthetic module plans to the two input tables, keeping item
+# selection and order for tasks presented in different versions.
+main_test_tables_from_rows <- function(rows) {
+  tasks <- unique(rows[c("module_id", "module_label", "module_type", "module_position",
+                         "duration_minutes", "task_id", "task_label", "task_position", "domain_id")])
+  items <- rows[!duplicated(rows$item_id),
+                intersect(c("task_id", "item_id", "item_position", "level_label", "pilot_year"),
+                          names(rows)), drop = FALSE]
+  items$item_position <- as.integer(stats::ave(seq_len(nrow(items)), items$task_id,
+                                              FUN = seq_along))
+  mappings <- lapply(seq_len(nrow(tasks)), function(i) {
+    selected <- rows[rows$module_id == tasks$module_id[i] & rows$task_id == tasks$task_id[i], ]
+    selected_ids <- selected$item_id[order(selected$item_position)]
+    if (!identical(selected_ids, items$item_id[items$task_id == tasks$task_id[i]])) selected_ids
+  })
+  if (any(lengths(mappings))) tasks$item_ids <- I(mappings)
+  rownames(tasks) <- rownames(items) <- NULL
+  list(module_tasks = tasks, task_items = items)
 }
 
 # Illustrative selections only: no real module counts, times or selection rules.
@@ -302,6 +367,7 @@ example_main_test_data <- function(config) {
   }
   result$level_label <- assigned[item_index]
   rownames(result) <- NULL
+  result <- main_test_tables_from_rows(result)
   validate_main_test_data(result, config)
   result
 }

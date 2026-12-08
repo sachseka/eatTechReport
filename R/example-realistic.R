@@ -15,8 +15,8 @@ example_realistic_input <- function(input, seed) {
   input$data[names(sample_data)] <- sample_data
   input$data$main_test <- example_realistic_main_test(input$config, input$data$design)
   statistics <- example_realistic_item_results(input)
-  input$data$main_test$level_label <- statistics$levels$level_label[
-    match(input$data$main_test$item_id, statistics$levels$item_id)]
+  input$data$main_test$task_items$level_label <- statistics$levels$level_label[
+    match(input$data$main_test$task_items$item_id, statistics$levels$item_id)]
   input$data$main_test_stats <- statistics$stats
   validate_report_input(input)
   input
@@ -180,13 +180,10 @@ example_realistic_sample <- function(input) {
 example_realistic_main_test <- function(config, design) {
   modules <- list()
   add_module <- function(id, label, type, minutes, task_ids) {
-    selected <- design$items[design$items$task_id %in% task_ids, , drop = FALSE]
-    selected <- selected[order(match(selected$task_id, task_ids), selected$item_id), , drop = FALSE]
     modules[[length(modules) + 1L]] <<- data.frame(
       module_id = id, module_label = label, module_type = type,
       module_position = length(modules) + 1L, duration_minutes = minutes,
-      task_position = match(selected$task_id, task_ids), item_id = selected$item_id,
-      item_position = as.integer(stats::ave(seq_len(nrow(selected)), selected$task_id, FUN = seq_along)))
+      task_id = task_ids, task_position = seq_along(task_ids))
   }
   if (identical(config$report$subject, "de")) {
     for (i in seq_len(nrow(config$domains))) {
@@ -212,9 +209,11 @@ example_realistic_main_test <- function(config, design) {
                    c(tasks[[3]], tasks[[2]][1:4]))
     }
   }
-  module_items <- do.call(rbind, modules)
-  selected <- design$items[design$items$item_id %in% module_items$item_id,
+  module_tasks <- do.call(rbind, modules)
+  selected <- design$items[design$items$task_id %in% module_tasks$task_id,
                             c("item_id", "task_id", "domain_id"), drop = FALSE]
+  selected$item_position <- as.integer(stats::ave(seq_len(nrow(selected)), selected$task_id,
+    FUN = function(rows) rank(selected$item_id[rows], ties.method = "first")))
   selected$task_label <- paste("Aufgabe", selected$domain_id,
     sprintf("%02d", vapply(selected$task_id, function(id) {
       domain <- selected$domain_id[match(id, selected$task_id)]
@@ -225,25 +224,22 @@ example_realistic_main_test <- function(config, design) {
   old_tasks <- vapply(config$domains$domain_id, function(id)
     utils::tail(unique(selected$task_id[selected$domain_id == id]), 1L), character(1))
   older <- selected$task_id %in% old_tasks
-  membership <- match(module_items$item_id, selected$item_id)
+  membership <- match(module_tasks$task_id, selected$task_id)
   selected$item_id[older] <- paste0(selected$item_id[older], "_previous")
   selected$task_id[older] <- paste0(selected$task_id[older], "_previous")
   current_year <- config$report$pilot_year
   earlier_year <- max(1L, current_year - 2L)
   pilot_years <- as.list(ifelse(older, earlier_year, current_year))
   pilot_years[[which(!older)[1L]]] <- unique(c(earlier_year, current_year))
-  module_items$item_id <- selected$item_id[membership]
-  module_items$task_id <- selected$task_id[membership]
-  module_items$task_label <- selected$task_label[membership]
-  module_items$domain_id <- selected$domain_id[membership]
-  module_items$pilot_year <- pilot_years[membership]
+  module_tasks$task_id <- selected$task_id[membership]
+  module_tasks$task_label <- selected$task_label[membership]
+  module_tasks$domain_id <- selected$domain_id[membership]
   # Item order keeps the assignment of simulated statistics reproducible.
   # Explicit module and task positions determine the order in the report.
-  result <- module_items[order(membership),
-    c("module_id", "module_label", "module_type", "module_position", "duration_minutes",
-      "task_id", "task_label", "task_position", "item_id", "item_position", "domain_id",
-      "pilot_year")]
-  rownames(result) <- NULL
+  task_items <- selected[c("task_id", "item_id", "item_position")]
+  task_items$pilot_year <- pilot_years
+  rownames(task_items) <- NULL
+  result <- list(module_tasks = module_tasks, task_items = task_items)
   validate_main_test_data(result, config)
   result
 }
@@ -256,8 +252,7 @@ example_realistic_item_results <- function(input) {
   task_means <- stats::rnorm(length(tasks), -.45, .7)
   names(task_means) <- tasks
   for (task in tasks) {
-    ids <- items$item_id[items$task_id == task]
-    modules <- main$module_id[main$item_id %in% ids]
+    modules <- main$module_tasks$module_id[main$module_tasks$task_id == task]
     if (all(endsWith(modules, "_EM_B"))) task_means[task] <- stats::rnorm(1L, .65, .4)
     else if (all(endsWith(modules, "_EM"))) task_means[task] <- stats::rnorm(1L, -1.2, .4)
   }

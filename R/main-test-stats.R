@@ -110,9 +110,10 @@ summarise_main_test_stats <- function(data, config, main_test) {
   index <- match(items$scale_id, item_transforms$scale_id)
   items$report_score <- item_transforms$intercept[index] + item_transforms$slope[index] * items$logit
   modules <- main_test_modules(main_test)
+  module_items <- main_test_module_items(main_test)
   rows <- list()
   for (i in seq_len(nrow(modules))) {
-    ids <- main_test$item_id[main_test$module_id == modules$module_id[i]]
+    ids <- module_items$item_id[module_items$module_id == modules$module_id[i]]
     selected <- items[items$item_id %in% ids, , drop = FALSE]
     for (scale_id in scale_ids) {
       values <- selected[selected$scale_id == scale_id, , drop = FALSE]

@@ -17,15 +17,17 @@
 #'   supplies thresholds for report text.
 #'   Optional `config$editorial`, created with [report_editorial()], supplies
 #'   study-specific text values and explicit statements about procedures.
-#'   `data$main_test` is a data frame with one row per item and module.
-#'   Supply `module_id`, `module_label`, `module_type`, `module_position`,
-#'   `duration_minutes`, `task_id`, `task_label`, `task_position`,
-#'   `item_id`, `item_position` and `domain_id`. Use the same metadata
-#'   each time a module, task or item occurs. The selected items can include
-#'   items piloted in earlier years. Optional `pilot_year` records one year
-#'   per row or uses a list column for items piloted in multiple years.
-#'   Optional `level_label` supplies the upstream competence-level assignment
-#'   for every selected item and enables the corresponding figures.
+#'   `data$main_test` contains two data frames joined by `task_id`.
+#'   `module_tasks` has one row per module and task with `module_id`,
+#'   `module_label`, `module_type`, `module_position`, `duration_minutes`,
+#'   `task_id`, `task_label`, `task_position` and `domain_id`. For partial
+#'   tasks, the optional list column `item_ids` gives the included items in
+#'   presentation order. An empty entry uses all items of the task.
+#'   `task_items` has one row per item with `task_id`, `item_id` and
+#'   `item_position`. Optional `pilot_year` records one year per item or
+#'   uses a list column for items piloted in multiple years. Optional
+#'   `level_label` supplies the upstream competence-level assignment for each
+#'   selected item and enables the corresponding figures.
 #'   `data$main_test_stats` contains complete item statistics, explicitly
 #'   supplied affine transformations for persons and items, and their definitions.
 #'   Item statistics contain finite `logit` values and `p_correct` values

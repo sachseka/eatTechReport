@@ -23,10 +23,13 @@
 * Set the item group for supplied coding agreement with
   `report_editorial(reliability_item_set = ...)`. The default covers the
   pilot items excluding anchor items.
-* Supply one row per module and item in `data$main_test`, including module,
-  task and domain information. Add optional `level_label` and `pilot_year`
-  columns for competence-level figures and pilot-study provenance.
+* Supply `module_tasks` and `task_items` in `data$main_test`, joined by
+  `task_id`. Add optional `level_label` and `pilot_year` columns to `task_items`
+  for competence-level figures and pilot-study provenance.
   Supply and retrieve main-test results under `main_test_stats`.
+* Remove the target range for item solution proportions from report
+  conventions and report prose. Consolidate user guidance in the real-data
+  vignette.
 
 # eatTechReport 0.0.2
 

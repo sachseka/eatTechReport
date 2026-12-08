@@ -75,6 +75,7 @@ test_that("Quarto renders a report with the installed layout and no private inpu
     ".//*[local-name()='inline']/*[local-name()='extent']"), "cx"), rep("5580000", 4L))
   expect_match(xml2::xml_text(doc), "Literatur", fixed = TRUE)
   expect_match(xml2::xml_text(doc), "Wert \u00fcber 0,30", fixed = TRUE)
+  expect_false(grepl("L\u00f6sungsh\u00e4ufigkeit zwischen", xml2::xml_text(doc), fixed = TRUE))
   expect_false(grepl("[0,30]", xml2::xml_text(doc), fixed = TRUE))
   bibliography <- xml2::xml_find_all(doc, "//w:p[w:pPr/w:pStyle/@w:val='ReportBibliography']", ns)
   expect_length(bibliography, length(report_completion_bibliography(input$config)))
@@ -98,9 +99,9 @@ test_that("Quarto renders a report with the installed layout and no private inpu
   expect_length(xml2::xml_find_all(matrix, "w:tr[1]/w:tc", ns), 6L)
   shades <- xml2::xml_attr(xml2::xml_find_all(matrix, "w:tr[1]/w:tc/w:tcPr/w:shd", ns), "w:fill", ns)
   expect_identical(shades, c("534856", "B40036", rep("00818D", 4L)))
-  main <- input$data$main_test
-  first_task <- order(main$module_position, main$task_position, main$item_position)[1L]
-  expect_match(xml2::xml_text(matrix), main$task_label[first_task], fixed = TRUE)
+  module_tasks <- input$data$main_test$module_tasks
+  first_task <- order(module_tasks$module_position, module_tasks$task_position)[1L]
+  expect_match(xml2::xml_text(matrix), module_tasks$task_label[first_task], fixed = TRUE)
   values <- xml2::xml_find_all(doc, "//w:r[w:rPr/w:rStyle/@w:val='EatSimulatedValue']", ns)
   expect_gt(length(values), 20L)
   expect_true(all(xml2::xml_attr(xml2::xml_find_first(values, "w:rPr/w:highlight", ns), "w:val", ns) == "yellow"))
