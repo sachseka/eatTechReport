@@ -1,5 +1,5 @@
 test_that("missing corporate template is rejected without generating output", {
-  input <- example_leistung_input()
+  input <- example_report()
   destination <- tempfile("report-missing-template-")
   expect_error(render_report(input$config, input$data,
                              corporate_template = tempfile(fileext = ".dotx"),
@@ -10,9 +10,11 @@ test_that("missing corporate template is rejected without generating output", {
 test_that("editable blocks are copied and protected from accidental replacement", {
   destination <- tempfile("report-texts-")
   files <- edit_report_texts(destination)
+  expect_length(files, 15L)
   expect_setequal(basename(files), c("grundlagen_ueberblick.qmd",
                                     "pilotierung_leistung.qmd", "leistung_methoden.qmd",
-                                    study_text_names()))
+                                    study_text_names(), "haupttest_auswahl.qmd",
+                                    "haupttest_module.qmd", report_completion_text_names()))
   writeLines("Meine redigierte Fassung", files[[1L]])
   expect_error(edit_report_texts(destination), "existieren bereits")
   expect_identical(readLines(files[[1L]]), "Meine redigierte Fassung")
@@ -23,7 +25,7 @@ test_that("editable blocks are copied and protected from accidental replacement"
 
 test_that("unrelated output directories are never overwritten", {
   local_mocked_bindings(quarto_path = function() "quarto-test", .package = "quarto")
-  input <- example_leistung_input()
+  input <- example_report()
   destination <- tempfile("report-unrelated-")
   dir.create(destination)
   unrelated <- file.path(destination, "notes.txt")
@@ -51,7 +53,7 @@ test_that("Word field policy is explicit and portable", {
 
 test_that("failed overwrite leaves earlier output and manifest intact", {
   local_mocked_bindings(quarto_path = function() "quarto-test", .package = "quarto")
-  input <- example_leistung_input()
+  input <- example_report()
   destination <- tempfile("report-previous-")
   dir.create(file.path(destination, "archive"), recursive = TRUE)
   writeLines("eatTechReport", file.path(destination, ".eatTechReport-render"))

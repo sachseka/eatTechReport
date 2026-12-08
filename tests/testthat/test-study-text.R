@@ -1,5 +1,5 @@
 test_that("booklet matrices number blocks and align pauses independently of instructions", {
-  config <- example_leistung_input("v3_ma_mg_mm")$config
+  config <- example_report("v3_ma_mg_mm")$config
   design <- example_design_data(config)
   design$booklet_slots$position[nrow(design$booklet_slots)] <- 1000000000
   summaries <- summarise_design_data(design, config)
@@ -20,7 +20,7 @@ test_that("booklet matrices number blocks and align pauses independently of inst
 })
 
 test_that("norming flags follow cells while repeated blocks retain their input order", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   design <- example_design_data(config)
   part <- study_design_tables(summarise_design_data(design, config))[[1L]]
   table <- part$parts[[1L]]
@@ -39,7 +39,7 @@ test_that("norming flags follow cells while repeated blocks retain their input o
 })
 
 test_that("multiple pause boundaries remain explicit and short booklets retain empty blocks", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   design <- example_design_data(config)
   extra <- design$booklet_slots[design$booklet_slots$kind == "pause", ][1L, ]
   extra$position <- 5L
@@ -58,7 +58,7 @@ test_that("multiple pause boundaries remain explicit and short booklets retain e
 })
 
 test_that("time notes preserve unequal durations and source labels cannot supply styles", {
-  config <- example_leistung_input("v3_ma_mg_mm")$config
+  config <- example_report("v3_ma_mg_mm")$config
   design <- example_design_data(config)
   design$booklet_slots$duration_minutes[nrow(design$booklet_slots)] <- 12.5
   part <- study_design_tables(summarise_design_data(design, config))[[1L]]
@@ -133,7 +133,7 @@ test_that("country language tables distinguish zero shares from absent denominat
 })
 
 test_that("response descriptions keep zero counts and show an italic median with equals sign", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   config$report$data_origin <- "observed"
   config$domains$label[1] <- "Lesen [Probe]"
   rows <- data.frame(domain_id = "DL", role = "pilot", n_items = 4L,

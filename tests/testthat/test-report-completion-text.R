@@ -1,13 +1,13 @@
 completion_text_fixture <- function(profile = "v3_de_lesen_zuhoeren") {
-  config <- example_leistung_input(profile)$config
+  config <- example_report(profile)$config
   main_test <- example_main_test_data(config)
-  list(config = config, main_test_results = summarise_main_test_results(
-    example_main_test_results(config, main_test), config, main_test))
+  list(config = config, main_test_stats = summarise_main_test_stats(
+    example_main_test_stats(config, main_test), config, main_test))
 }
 
 test_that("module statistics retain supplied values and display precision", {
   fixture <- completion_text_fixture()
-  rows <- fixture$main_test_results
+  rows <- fixture$main_test_stats
   rows$module_statistics$mean_p_correct[1] <- 0.12349
   rows$module_statistics$mean_logit[1] <- -0.1251
   before <- rows
@@ -23,7 +23,7 @@ test_that("module statistics retain supplied values and display precision", {
 
 test_that("formulas use independent person and item coefficients and escape labels", {
   fixture <- completion_text_fixture()
-  rows <- fixture$main_test_results
+  rows <- fixture$main_test_stats
   rows$transformations$intercept[1:2] <- c(-5.125, 600)
   rows$transformations$slope[1:2] <- c(0.00000123, 42.5)
   rows$transformations$source_label[1] <- "Quelle *ungeprueft* | [Entwurf]"
@@ -130,7 +130,7 @@ test_that("all final chapter blocks knit for German and global mathematics", {
     env <- new.env(parent = globalenv())
     env$config <- fixture$config
     env$value <- function(x, markdown = FALSE) report_text_value(x, fixture$config, markdown)
-    env$results <- list(main_test_results = fixture$main_test_results)
+    env$results <- list(main_test_stats = fixture$main_test_stats)
     sources <- file.path(text_dir, report_completion_text_names())
     source <- unlist(lapply(sources, readLines, encoding = "UTF-8"), use.names = FALSE)
     source <- gsub("(label: |\\{asis, )", paste0("\\1", profile, "_"), source)

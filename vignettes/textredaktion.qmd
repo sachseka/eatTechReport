@@ -8,11 +8,10 @@ execute:
   eval: false
 ---
 
-Mit `scope = "bericht"` umfasst die Word-Ausgabe alle vorgesehenen Kapitel
-bis zum Literaturverzeichnis: Grundlagen und Pilotierungsstudie,
-Haupttest-Auswahl und Module, Itemkennwerte und Umrechnungsformeln sowie
-Hinweise zur Auswertung und Rückmeldung. Die bisherigen Teilumfänge bleiben
-verfügbar; der Standardumfang ist weiterhin `pilotierung`.
+Die Word-Ausgabe umfasst alle Kapitel bis zum Literaturverzeichnis. Dazu
+gehören Grundlagen und Pilotierungsstudie, Haupttest-Auswahl und Module,
+Itemkennwerte und Umrechnungsformeln sowie Hinweise zur Auswertung und
+Rückmeldung.
 Die folgenden Aufrufe sind für die lokale Anwendung vorgesehen und werden
 beim Website-Build nicht ausgeführt.
 
@@ -41,7 +40,7 @@ verwendet dieser Stand unter Windows außerdem ein installiertes Microsoft Word.
 
 ```{r}
 library(eatTechReport)
-demo <- example_report(scope = "bericht", n_persons = 200)
+demo <- example_report(n_persons = 200)
 
 bericht <- render_report(
   config = demo$config,
@@ -65,7 +64,6 @@ von den Paketautoren in der DESCRIPTION gesetzt:
 
 ```{r}
 demo <- example_report(
-  scope = "bericht",
   authors = c("Erika Muster", "Max Muster"),
   affiliation = c("Institut für Beispielstudien", "Universität Musterstadt")
 )
@@ -87,7 +85,7 @@ dünne horizontale Linien trennen Kopf- und Datenzeilen.
 
 Die Aufgabenmatrix verwendet Corporate-Schattierungen für Basis- und
 Ergänzungsmodule und kurze Modulüberschriften, die in den *Anmerkungen*
-erläutert werden. Aufgabentitel kommen aus `data$main_test$items$task_label`;
+erläutert werden. Aufgabentitel kommen aus `data$main_test$task_label`;
 eine [Zuordnung eigener Titel](haupttest.html#aufgabentitel-direkt-aus-r-übergeben)
 lässt sich direkt in R vornehmen.
 
@@ -145,10 +143,10 @@ abgeschlossenen Word-Schritt benötigt, verwendet `update_fields = "word"`.
 Die Texte lassen sich in einen eigenen lokalen Arbeitsordner kopieren:
 
 ```{r}
-edit_report_texts("lokal/redaktion", scope = "bericht")
+edit_report_texts("lokal/redaktion")
 ```
 
-Der vollständige Umfang `scope = "bericht"` kopiert 15 öffentliche Bausteine:
+`edit_report_texts()` kopiert 15 öffentliche Bausteine.
 
 | Datei | Inhalt |
 | --- | --- |
@@ -160,7 +158,7 @@ Der vollständige Umfang `scope = "bericht"` kopiert 15 öffentliche Bausteine:
 | `pilotierung_stichprobe_bearbeitungen.qmd` | Gültige Antworten je Item und Ankeritem-Fußnote. |
 | `pilotierung_leistung.qmd` | PV-Kennzahlen, Kompetenzstufen und Dichtegrafiken. |
 | `leistung_methoden.qmd` | Berechnungsregeln der Kompetenzdarstellung. |
-| `haupttest_auswahl.qmd` | Haupttest-Auswahl und Herkunftswellen. |
+| `haupttest_auswahl.qmd` | Haupttest-Auswahl und Pilotierungsjahre. |
 | `haupttest_module.qmd` | Itemkennwerte, Stufengrafiken nach der ursprünglichen Modulgruppierung und Aufgabenmatrix innerhalb von 3.1. |
 | `haupttest_itemprofil.qmd` | Für bestehende Redaktionsordner beibehalten; die Standardausgabe der Itemkennwerte steht in `haupttest_module.qmd`. |
 | `haupttest_transformation.qmd` | Für bestehende Redaktionsordner beibehalten; die Standardtransformation steht in `haupttest_auswertungshinweise.qmd`. |
@@ -168,16 +166,13 @@ Der vollständige Umfang `scope = "bericht"` kopiert 15 öffentliche Bausteine:
 | `rueckmeldung_empfehlungen.qmd` | Empfehlungen für die Rückmeldung an Schulen. |
 | `literatur.qmd` | Literaturverzeichnis. |
 
-Ohne `scope` werden weiterhin die ersten acht Bausteine für `pilotierung`
-kopiert. `scope = "haupttest_struktur"` umfasst die ersten zehn Bausteine.
-
 Die erzeugten `.qmd`-Dateien werden in RStudio oder VS Code geöffnet. Absätze,
 Überschriften und Erläuterungen lassen sich dort kapitelweise redigieren.
 Bestehende R-Ausdrücke und Codeblöcke verbinden die Texte mit den berechneten
 Ergebnissen; für reine Textkorrekturen bleiben sie unverändert. In
 `pilotierung_leistung.qmd` muss die Abschnittsüberschrift der Ebene 2 mit
 `{#pilotierung_leistung}` erhalten bleiben. An dieser Stelle fügt der Renderer
-bei den größeren Umfängen Testdesign und Stichprobenbeschreibung ein.
+Testdesign und Stichprobenbeschreibung ein.
 
 Die Dateien sind redaktionelle Bausteine und entsprechen nicht jeweils einem
 eigenen nummerierten Abschnitt. Im vollständigen Bericht bündelt Abschnitt
@@ -283,8 +278,8 @@ weitere Quarto-Dateien angelegt werden:
 | `pilotierung_durchfuehrung.qmd` | Nach der Stichprobenbeschreibung. |
 | `pilotierung_auswertung.qmd` | Nach der Durchführung, vor der Kompetenzdarstellung. |
 
-Diese Dateien werden bei den Umfängen `pilotierung`, `haupttest_struktur` und
-`bericht` automatisch eingefügt und mit dem Renderstand archiviert.
+Vorhandene lokale Kapitel werden automatisch eingefügt und mit dem Renderstand
+archiviert.
 Nicht vorhandene Dateien werden ausgelassen.
 Andere Dateien im Redaktionsordner werden nicht übernommen. Die zusätzlichen
 Kapitel können auf dieselben Objekte `config`, `input` und `results` zugreifen
@@ -295,17 +290,9 @@ Kompetenzbeschreibungen, Stufenbezeichnungen und numerische Grenzen müssen
 gemeinsam fachlich geprüft werden. Eine Änderung der Stufenbezeichnungen
 allein legt keine neuen Kompetenzstufengrenzen fest.
 
-Für den früheren Umfang für Kompetenzkennwerte werden drei Bausteine benötigt:
-
-```{r}
-leistung <- example_report(scope = "pilotierung_leistung")
-edit_report_texts("lokal/redaktion-leistung", scope = "pilotierung_leistung")
-```
-
-Der Renderer erwartet die zum gewählten Umfang passenden Dateien. Für einen
-Wechsel zu einem größeren Umfang lässt sich ein neuer Ordner mit den passenden
-Bausteinen anlegen. Die bisherigen Textanpassungen werden anschließend dorthin
-übertragen. Vorhandene Dateien werden standardmäßig nicht überschrieben.
+Der Renderer erwartet alle 15 mitgelieferten Bausteine. Bei einem älteren
+Redaktionsordner mit weniger Bausteinen kannst du die vollständigen Dateien
+in einen neuen Ordner kopieren und deine Textanpassungen dorthin übernehmen.
 
 ## Ausgaben und Renderablage
 
@@ -330,14 +317,5 @@ Die Ablage ist
 ein technischer Renderstand; fachliche Freigabe, Vorjahresvergleich und
 automatische Ausrufezeichen am rechten Rand werden später ergänzt.
 
-## Umgesetzter Umfang
-
-Der Umfang `pilotierung` verbindet Testdesign, Stichprobenbeschreibung und
-Kompetenz im Corporate-DOCX. `haupttest_struktur` ergänzt Haupttest-Auswahl,
-Module, Aufgabenmatrix und Stufengrafiken; `bericht` vervollständigt den
-Beispielbericht mit Itemkennwerten, Umrechnungsformeln und den Schlusskapiteln
-bis zur Literatur. Die fachliche Textredaktion und die Anbindung aktueller
-realer Auswertungsobjekte werden weitergeführt; Vorjahresvergleiche und
-Randmarkierungen folgen später. Die Eingabestrukturen sind unter
-[Testdesign und Stichprobe](pilotierung.html) sowie
-[Haupttest-Auswahl und Module](haupttest.html) beschrieben.
+Die Anleitung für Realdaten zeigt, wie die vollständige Eingabe aus eigenen
+Auswertungsergebnissen aufgebaut wird. [Realdaten anbinden](realdaten.html)

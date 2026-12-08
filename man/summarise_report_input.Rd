@@ -11,24 +11,24 @@ summarise_report_input(input)
 }
 \value{
 The performance components \code{descriptives}, \code{percentages}, \code{per_pv},
-plus \code{design} and \code{sample} for scopes \code{pilotierung}, \code{haupttest_struktur}
-and \code{bericht}. Design includes item
+plus \code{design}, \code{sample}, \code{main_test} and \code{main_test_stats}. Design includes item
 pool counts, blocks, booklets and their slots. Sample includes overall and
 state-level participation, characteristics and valid-response summaries
-separated by pilot and anchor roles. Uncollected characteristics are NULL;
+separated by pilot and anchor roles when supplied. Uncollected characteristics
+and omitted valid-response summaries are NULL;
 percentages for empty populations and undefined sample SDs are NA.
 \code{sample$changed_conditions_participants} is NULL unless editorial input
 explicitly documents exclusion for changed conditions; then it contains
 the corresponding participation-based frequencies. Ordinary background
-characteristics always use the supplied analysis population.
+characteristics always use the analysis population derived from \code{data$pvs}.
 Mathematical domains in derived summaries follow the canonical order
 \code{MZ}, \code{MG}, \code{MS} (or legacy \code{MM}), \code{MR}, \code{MD}.
-Scope \code{haupttest_struktur} additionally returns \code{main_test} with distinct
-overall/domain counts, module counts, ordered tasks and pilot-wave counts.
+\code{main_test} includes distinct overall/domain counts, module counts,
+ordered tasks and pilot-wave counts.
 Wave counts can overlap; module durations are not added to a test duration.
 When supplied, \code{main_test$item_levels} contains complete competence-level
 item counts for \code{selection} and \code{modules}, including zero-count levels.
-Scope \code{bericht} also returns \code{main_test_results} with \code{item_statistics},
+\code{main_test_stats} includes \code{item_statistics},
 \code{module_statistics}, \code{transformations} and \code{definitions}. Module summaries
 contain unweighted item means of \code{p_correct} and \code{logit}, and minimum and
 maximum item report scores calculated using the supplied item

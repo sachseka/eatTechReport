@@ -28,10 +28,17 @@
 #'   missing rows open instead of repeating a pooled result. For mathematics,
 #'   a supplied `MO` row takes precedence over the scalar reliability fields.
 #'
-#'   Set `pilot_item_reliability = TRUE` when the supplied coding agreement
-#'   and kappa describe all pilot items. A qualitative
-#'   `reliability_description` column is then optional. Otherwise they describe items
-#'   selected for the main test, as in previous reports.
+#'   `reliability_item_set` identifies the items used to calculate the supplied
+#'   agreement and kappa. Use `"pilot_without_anchors"` (default) for pilot items
+#'   excluding anchors, `"all_pilot_items"` for all pilot items including anchors,
+#'   or `"main_test_items"` for the items selected for the main test. Supply the
+#'   results for the stated set. The package uses the field in report text.
+#'   The `reliability_description` column is optional for either pilot set.
+#'   Older inputs can explicitly set `pilot_item_reliability = TRUE` for
+#'   `"all_pilot_items"` or `FALSE` for `"main_test_items"`. If both fields are
+#'   supplied, they must describe the same item set.
+#'   When reusing earlier coding summaries, state the item set used for those
+#'   calculations explicitly.
 #'
 #'   `testcenter_version`, `kodierbox_version`, `eatpreptba_version`, `r_version` and
 #'   `tam_version` contain the software versions used. Their corresponding
@@ -101,6 +108,7 @@ report_editorial_fields <- function() {
     r_version = "Version von R erg\u00e4nzen",
     calibration_model = "IRT-Modell",
     recoding_tools = "Werkzeuge zur Rekodierung",
+    reliability_item_set = "Bezugsmenge der Kodierkennwerte",
     tam_version = "Version von TAM erg\u00e4nzen")
   counts <- c(coding_training_sessions = "Anzahl der Schulungstermine",
     ds_linking_items = "Anzahl der Verlinkungsitems",
@@ -134,13 +142,9 @@ validate_report_editorial <- function(values) {
        anyDuplicated(names(values)) || any(!names(values) %in% allowed)))) {
     fail("Benannte Liste mit dokumentierten, eindeutigen Feldern erwartet.")
   }
-  for (name in names(values)) {
+  for (name in setdiff(names(values), "reliability_by_scale")) {
     value <- values[[name]]
     if (is.null(value)) next
-    if (name == "reliability_by_scale") {
-      validate_editorial_reliability(value, pilot_items = isTRUE(values$pilot_item_reliability))
-      next
-    }
     if (!is.null(dim(value))) fail(paste0(name, " muss ein einzelner Wert ohne Dimensionen sein."))
     if (name %in% names(fields$text)) {
       if (!is.character(value) || length(value) != 1L || is.na(value) ||
@@ -149,6 +153,10 @@ validate_report_editorial <- function(values) {
       }
       if (name == "recoding_tools" && !value %in% c("both", "kodierbox", "eatpreptba")) {
         fail("recoding_tools muss both, kodierbox oder eatpreptba sein.")
+      }
+      if (name == "reliability_item_set" &&
+          !value %in% c("pilot_without_anchors", "all_pilot_items", "main_test_items")) {
+        fail("reliability_item_set muss pilot_without_anchors, all_pilot_items oder main_test_items sein.")
       }
     } else if (name %in% names(fields$flag)) {
       if (!is.logical(value) || length(value) != 1L || is.na(value)) {
@@ -170,6 +178,8 @@ validate_report_editorial <- function(values) {
       values$ds_dependent_items > values$ds_linking_items) {
     fail("ds_dependent_items darf ds_linking_items nicht \u00fcberschreiten.")
   }
+  item_set <- coding_reliability_item_set(values)
+  validate_editorial_reliability(values$reliability_by_scale, item_set = item_set)
   invisible(TRUE)
 }
 

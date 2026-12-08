@@ -12,8 +12,8 @@ execute:
 Im Pilotierungskapitel lesen Sie, welche Aufgaben die einzelnen Testversionen
 enthielten, wie viele Schülerinnen und Schüler teilnahmen und auf wessen Daten
 die Kompetenzkennwerte beruhen. Für die Tabellen und den Fließtext verwendet
-das Paket dieselben Zusammenfassungen. Welche Personen zur Auswertungspopulation
-gehören, legen Sie mit `data$population` fest.
+das Paket dieselben Zusammenfassungen. Die Person-Skala-Paare in `data$pvs`
+bestimmen die Auswertungsstichprobe.
 
 ## Mit einem synthetischen Beispiel beginnen
 
@@ -37,18 +37,14 @@ Rücklauf, Hintergrundmerkmale und gültige Antwortzahlen. **2026 ist hier nur
 eine Demoannahme für das Pilotierungsjahr.** Die Beispiel-Cuts sind keine
 freigegebenen Kompetenzstufengrenzen.
 
-`example_report()` erzeugt standardmäßig den Umfang `scope = "pilotierung"`
-mit Schema `0.3.0-draft`. Dazu gehören Testdesign, Stichprobe und Kompetenz.
-Ein durchgängiger Beispielbericht bis zum Literaturverzeichnis steht mit
-`scope = "bericht"` bereit; die zusätzlichen Eingaben beschreibt
-[Haupttest-Auswahl und Module](haupttest.html).
-Reine Kompetenzeingaben bleiben mit `example_leistung_input()`
-oder `example_report(scope = "pilotierung_leistung")` verfügbar; sie verwenden
-weiterhin Schema `0.2.0-draft`.
+`example_report()` erzeugt ein vollständiges Berichtsobjekt. Für die
+Pilotierung gehören Testdesign, Stichprobe und Kompetenzdaten dazu. Die
+Eingaben für den Haupttest sind im zugehörigen Artikel beschrieben.
+[Haupttest-Auswahl und Module](haupttest.html)
 
-`data$population` und `data$pvs` folgen dem Vertrag im Artikel
-[Kompetenzkennwerte und Plausible Values](leistung.html). Die zusätzlichen
-Angaben stehen als R-Objekte unter `data$design` und `data$sample`.
+Die Kompetenzdaten stehen in `data$pvs`, die Personenliste in `data$sample`
+und der Testplan in `data$design`. Bearbeitungszahlen und Klassenzahlen aus
+dem Rücklauf können ergänzt werden. [Realdaten anbinden](realdaten.html)
 
 ## Aufgaben, Items, Blöcke und Testversionen
 
@@ -123,6 +119,11 @@ Beschriftung mit Kapitelnummer und einen Verweis im Fließtext.
 
 ### Testversionen aus eatPrepTBA übernehmen
 
+Für ein vollständiges `data$design` übernimmt `design_from_eatpreptba()` die
+Heftstruktur, Itemdaten und Testplanangaben aus einem angereicherten Unit-Export.
+Geplante Pausen lassen sich separat ergänzen.
+[Beispiel für den Designimport](realdaten.html#design-aus-eatpreptba)
+
 `booklet_slots_from_design()` übernimmt die Reihenfolge der Testlets aus
 `eatPrepTBA::get_design(workspace, units = NULL)`. Zu jeder Testlet-ID
 geben Sie an, ob sie einen Block, eine Pause oder eine Instruktion bezeichnet
@@ -158,39 +159,22 @@ exportiertes Testlet sind anhand des Testplans zu ergänzen.
 
 ## Teilnahme, Rücklauf und Auswertung unterscheiden
 
-`data$sample` enthält vier erforderliche Tabellen, die Definition der Antwortzahlen
-und die Liste der Hintergrundmerkmale. Eine weitere Tabelle kann Ausschlussgründe dokumentieren.
+`data$sample` enthält eine Zeile pro Person mit `person_id`, `land` und
+`class_id`. Ohne Spalte `participation_status` gelten alle Personen in der
+Tabelle als Teilnehmende. Mit Status zählen Personen mit `"usable"` als
+Teilnehmende. `"only_missing"` steht für Anmeldungen mit ausschließlich
+fehlenden Antworten, `"technical_failure"` für einen vollständigen
+technischen Ausfall. Wenn der Status vorliegt, stehen die Zahl der Anmeldungen
+und die beiden Ausfallzahlen unter `ergebnis$sample$registrations`.
 
-| Bestandteil | Spalten beziehungsweise Inhalt | Bedeutung |
-| --- | --- | --- |
-| `states` | `state_id`, `label` | Eindeutige Länderkennungen und Anzeigenamen. Ein Land kann ohne realisierte Teilnahme vorkommen. |
-| `classes` | `class_id`, `state_id`, `requested`, `participated` | Eindeutige Klassen; Anfrage und tatsächliche Teilnahme werden jeweils ausdrücklich als `TRUE` oder `FALSE` geliefert. |
-| `persons` | `person_id`, `class_id`, optional `participation_status` | Eine Zeile je eindeutiger Person mit Klassenbezug. Ohne Status enthält die Tabelle die bereits bereinigte Teilnahmestichprobe. |
-| `condition_exclusions` (optional) | `person_id`, `reason` | Je ausgeschlossener Person und dokumentiertem Grund für den Ausschluss wegen stark veränderter Testbedingungen eine Zeile. |
-| `response_counts` | `item_id`, `n_valid` | Eine Zeile je Inventaritem mit einer nicht negativen, ganzzahligen Anzahl gültiger beziehungsweise bewertbarer Antworten. |
-| `response_definition` | Eine Zeichenkette | Fachliche Definition von `Nvalid`, einschließlich Bezugsmenge und Umgang mit Auslassungen oder anderen Fehlwertcodes. |
-| `characteristics` | `age`, `gender`, `family_language`, `changed_conditions` | Die unten beschriebenen Hintergrundmerkmale. |
+Jede Person aus `data$pvs` muss in `data$sample` als teilnehmend erfasst sein.
+Für die Stichprobenzusammensetzung zählt jede Person in `data$pvs` einmal,
+auch wenn sie PVs für mehrere Skalen hat.
 
-Jede Person aus `data$population` muss in `sample$persons` vorkommen.
-Wenn die Daten auch Testanmeldungen ohne verwertbare Antworten enthalten,
-liefert die vorgelagerte Auswertung den `participation_status` je Person.
-`usable` bezeichnet eine dokumentierte Teilnahme mit verwertbaren Testdaten,
-`only_missing` ausschließlich fehlende Antworten und `technical_failure` einen
-vollständig technisch bedingten Datenausfall. Die beiden letzten Gruppen gehen
-weder in die Teilnehmerzahl noch in den Nenner der Länderanteile ein.
-Die Zahl der Anmeldungen und die beiden Ausfallzahlen stehen unter
-`ergebnis$sample$registrations`.
-Bei einer vorab bereinigten Personenliste ohne Status bleibt dieser Eintrag `NULL`.
-Teilnehmende, die nicht zur Auswertungspopulation gehören, bleiben in der
-Teilnahmeübersicht enthalten. Die Stichprobenzusammensetzung verwendet dagegen
-die eindeutigen Personen aus `data$population`: Eine Person mit PVs für zwei
-Skalen wird hierbei einmal gezählt.
-
-Nachträglich hinzugekommene Klassen dürfen `requested = FALSE` und
-`participated = TRUE` haben. Daher wird nicht vorausgesetzt, dass angefragte
-und teilnehmende Klassenzahlen übereinstimmen oder dass die Teilnahme geringer
-sein muss. Länder- und Klassenkennungen werden nicht aus Zeichenpositionen
-einer Personen-ID abgeleitet.
+Ohne `data$class_counts` ergibt sich die Zahl der teilnehmenden Klassen aus
+den Land-Klassen-Paaren der Teilnehmenden. Mit den Klassenzahlen je Land aus
+der Rücklaufübersicht kann der Bericht zusätzlich die angefragten Klassen
+und Länder ohne Teilnahme ausweisen. [Eingabe für die Stichprobe](realdaten.html)
 
 ```{r}
 knitr::kable(ergebnis$sample$totals)
@@ -198,23 +182,17 @@ knitr::kable(ergebnis$sample$by_state, digits = 1)
 knitr::kable(ergebnis$sample$by_scale)
 ```
 
-`participant_percent` beschreibt den Anteil eines Landes an sämtlichen
-Teilnehmenden, `analysis_percent` seinen Anteil an der Auswertungspopulation.
-Beide Prozentangaben haben damit unterschiedliche, ausdrücklich benannte Nenner.
-Die Länderübersicht im Word-Bericht zeigt die angefragten und teilnehmenden
-Klassen, die teilnehmenden Personen und deren **Anteil an der
-Pilotierungsstichprobe (%)**. Diese Prozentspalte verwendet `participant_percent`:
-Der Nenner sind alle tatsächlich teilnehmenden Personen, einschließlich später
-ausgeschlossener Fälle. So passen die dargestellte Personenzahl und der
-Prozentanteil zusammen. Die Zahl der ausgewerteten Personen steht im Fließtext;
-eine weitere gleichartige Tabellenspalte entfällt.
+`participant_percent` ist der Anteil eines Landes an allen Teilnehmenden,
+einschließlich später ausgeschlossener Fälle. Die Länderübersicht im Word-Bericht
+verwendet diesen Wert. `analysis_percent` ist der Anteil des Landes an der
+Auswertungsstichprobe aus `data$pvs`. Die Zahl der ausgewerteten Personen steht
+im Fließtext.
 
 Die Tabellenanmerkung nennt gegebenenfalls die Zahl der Personen, die nicht in
-die Auswertung eingingen. Mit `condition_exclusions` nennt sie auch die Anzahl
-der wegen stark veränderter Testbedingungen ausgeschlossenen Personen und die
-dokumentierten Gründe. Mehrere Gründe für eine Person erhöhen die Fallzahl
-nicht. Zulässig sind nur Personen mit dokumentierter Teilnahme außerhalb von
-`data$population`. Für weitere Ausschlüsse kann ein Begründungssatz über
+die Auswertung eingingen. Mit `altered_conditions_reason` in `data$sample`
+lassen sich Ausschlussgründe wegen veränderter Testbedingungen dokumentieren.
+Die Anmerkung nennt dann die Anzahl dieser Teilnehmenden und die Gründe. Für
+weitere Ausschlüsse kann ein Begründungssatz über
 `config$editorial$exclusion_reasons` ergänzt werden.
 
 Im folgenden synthetischen Beispiel lassen sich die drei Fallzahlen vom
@@ -239,38 +217,22 @@ verbleibenden 100 Personen.
 
 ## Hintergrundmerkmale und fehlende Angaben
 
-Die vier Schlüssel unter `characteristics` sind verbindlich. Ein Merkmal kann
-ausdrücklich den Wert `NULL` erhalten, wenn es nicht erhoben wurde; daraus wird
-keine Tabelle mit vermeintlich gemessenen Nullprozenten erzeugt. In R bleibt
-der Schlüssel mit folgender Zuweisung erhalten:
+Die Spalten `age`, `gender`, `family_language` und `altered_conditions` sind
+optional. Lassen Sie ein Merkmal weg, wenn es nicht erhoben wurde. Bei einem
+erhobenen Merkmal steht `NA` für eine fehlende Angabe der jeweiligen Person.
 
 ```{r}
 nicht_erhoben <- demo
-nicht_erhoben$data$sample$characteristics["changed_conditions"] <- list(NULL)
+nicht_erhoben$data$sample$family_language <- NULL
 validate_report_input(nicht_erhoben)
 ```
-
-Eine Zuweisung mit `$changed_conditions <- NULL` würde dagegen den
-erforderlichen Listeneintrag entfernen.
-
-| Merkmal | Aufbau |
-| --- | --- |
-| `age` | `list(label, values)`, wobei `values` die Spalten `person_id`, `value` enthält; `value` ist das positive Alter in Jahren oder `NA_real_`. |
-| `gender` | `list(label, categories, values)`; Kategorien in dieser Reihenfolge: `c("männlich", "weiblich", "divers")`. |
-| `family_language` | Derselbe kategoriale Aufbau; die Kategorien werden ausdrücklich angegeben. |
-| `changed_conditions` | Derselbe kategoriale Aufbau; die Kategorien werden ausdrücklich angegeben. |
-
-Für jedes erhobene Merkmal enthält `values` jede Auswertungsperson genau
-einmal. Zusätzliche dokumentierte Teilnehmende sind erlaubt; sie gehen nicht
-in die Zusammensetzung der Auswertungspopulation ein. Eine fehlende Angabe
-wird als `NA` geliefert, nicht durch eine fehlende Personenzeile. Kategoriale
-Werte sind die deklarierten Zeichenketten oder `NA_character_`.
 
 Bei kategorialen Merkmalen ergänzt das Paket die Kategorie **keine Angabe**
 aus den `NA`-Werten. Der Nenner umfasst alle Auswertungspersonen, einschließlich
 dieser fehlenden Angaben. Für Geschlecht erscheinen somit männlich, weiblich,
-divers und keine Angabe. Deklarierte Kategorien bleiben auch bei Anzahl null
-sichtbar.
+divers und keine Angabe. Bei der Familiensprache lassen sich Kategorien und ihre
+Reihenfolge über die Faktorstufen festlegen. Diese Kategorien bleiben auch mit
+Anzahl null sichtbar.
 
 Altersmittelwert und Stichprobenstandardabweichung beruhen auf gültigen
 Altersangaben. Im Bericht wird der Anteil fehlender Altersangaben in Prozent
@@ -285,24 +247,23 @@ knitr::kable(ergebnis$sample$characteristics$gender, digits = 1)
 knitr::kable(ergebnis$sample$characteristics$family_language_by_state, digits = 1)
 ```
 
-Familiensprache wird zusätzlich nach Land zusammengefasst. Der Nenner ist dann
-die Auswertungspopulation des jeweiligen Landes. Bei einem Land ohne solche
-Personen ist der Prozentwert nicht definiert und wird als fehlend ausgewiesen.
-Das ist von einer vorhandenen Population mit null Personen in einer Kategorie
-zu unterscheiden. Im Word-Bericht stehen die Familiensprachkategorien einschließlich
-**keine Angabe** gemeinsam in einer Tabelle; es gibt keine Aufteilung in separate
-Tabellen für gültige und fehlende Angaben. Geschlecht, Familiensprache und
-veränderte Testbedingungen werden zusätzlich im Fließtext beschrieben.
+Der Bericht fasst die Familiensprache zusätzlich nach Land zusammen. Der
+Nenner sind die Auswertungspersonen des Landes. Für ein Land ohne
+Auswertungspersonen stehen in der Prozentspalte fehlende Werte. Geschlecht,
+Familiensprache und veränderte Testbedingungen werden auch im Fließtext
+beschrieben.
 
 ## Umgang mit veränderten Testbedingungen dokumentieren
 
-`report_editorial()` bietet den optionalen Schalter
-`changed_conditions_included`. Ohne Angabe bleibt die Auswertungsregel im
-Berichtstext offen. `TRUE` ergänzt den Satz, dass Schülerinnen und Schüler mit
-veränderten Testbedingungen regulär in die Auswertung einbezogen wurden.
-Die Hintergrundkennwerte beziehen sich weiterhin auf `data$population`.
-Wenn in dieser Population keine Angabe `"ja"` vorkommt, formuliert der Bericht
-die Regel stattdessen als „Veränderte Testbedingungen waren kein Ausschlussgrund.“
+Kennzeichnen Sie veränderte Testbedingungen in `data$sample$altered_conditions`
+mit `TRUE` oder `FALSE` und fehlende Angaben mit `NA`. Sie können auch
+Kategorien aus Ihrem Codebuch als Text oder Faktor übernehmen. Für die
+Auswertungsregel eignen sich logische Werte oder die Kategorien `"ja"` und
+`"nein"`. Mit `changed_conditions_included` in `report_editorial()` können Sie
+die angewandte Regel dokumentieren.
+`TRUE` steht für eine reguläre Einbeziehung von Personen mit veränderten
+Testbedingungen. Der Anteil bezieht sich auf die Auswertungspersonen in
+`data$pvs`.
 
 ```{r}
 mit_auswertungsregel <- demo
@@ -313,39 +274,21 @@ mit_auswertungsregel$config$editorial <- report_editorial(
 validate_report_input(mit_auswertungsregel)
 ```
 
-`FALSE` ergänzt stattdessen den Ausschlusssatz. Damit dieser Text den Daten
-entspricht, prüft das Paket, dass keine Person mit der Angabe `"ja"` bei
-`changed_conditions` in `data$population` enthalten ist. Die Fallauswahl muss
-also bereits vor der Berichtserzeugung erfolgt sein. Beide Schalterstellungen
-setzen ein erhobenes Merkmal mit genau den Kategorien `"ja"` und `"nein"` voraus.
-
-Bei `FALSE` muss `changed_conditions$values` außerdem **alle Teilnehmenden**
-aus der bereinigten Teilnahmestichprobe abdecken; fehlende Angaben werden ausdrücklich als `NA`
-geliefert. Der betreffende Absatz berichtet dann die Anteile unter sämtlichen
-Teilnehmenden und benennt diesen Nenner. Andernfalls würde der bereits erfolgte
-Ausschluss zu einem irreführenden Anteil von null führen. Die gesonderten
-Kennwerte stehen in `ergebnis$sample$changed_conditions_participants`; bei
-fehlendem Schalter oder `TRUE` ist dieser Eintrag `NULL`.
-
-Alter, Geschlecht, Familiensprache und die unverändert verfügbaren Kennwerte
-unter `ergebnis$sample$characteristics` beschreiben in allen Fällen die
-Auswertungspopulation. Der Schalter verändert weder Personen- noch PV-Daten.
-Bei den Kategorien `"ja"` und `"nein"` nennt der Text den Anteil der Personen
-mit dokumentierten veränderten Testbedingungen am jeweiligen Nenner. Die
-Auswertungstabellen unterscheiden explizites `"nein"` weiterhin von einem
-fehlenden Eintrag. Stark veränderte Testbedingungen mit Ausschluss werden
-gesondert über `condition_exclusions` dokumentiert.
+`FALSE` steht für einen Ausschluss wegen veränderter Testbedingungen. Wählen
+Sie die Auswertungsfälle vorab aus, damit `data$pvs` zu dieser Regel passt.
+Bei `FALSE` bezieht sich der Anteil im Absatz zu den Testbedingungen auf alle
+Teilnehmenden. Die entsprechenden Kennwerte stehen unter
+`ergebnis$sample$changed_conditions_participants`. Die übrigen
+Hintergrundmerkmale beziehen sich auf die Auswertungspersonen.
 
 ## Gültige Antworten je Item und Ankerfußnote
 
-`n_valid` bezeichnet bewertbare Antworten aus der Auswertungspopulation der
-zugehörigen Skala. Es ist keine Zahl vorgelegter Items. Wie Auslassungen
-bewertet werden, legt die vorgelagerte Auswertung fest und dokumentiert dies
-in `response_definition`; das Berichtspaket interpretiert keine Rohcodes.
-
-Jedes Inventaritem muss genau eine Antwortzahl besitzen. Null ist eine gültige
-Anzahl und bleibt in der Verteilung enthalten. `Nvalid` darf die Zahl der
-Auswertungspersonen der passenden Skala nicht überschreiten.
+Mit `data$item_responses` kann der Bericht zeigen, wie viele bewertbare
+Antworten je Item vorlagen und wie stark diese Zahl zwischen den Items
+schwankt. `counts` enthält `n_valid` für jedes Inventaritem einschließlich der
+Ankeritems. Null ist eine gültige Anzahl. Die Obergrenze ist die Zahl der
+Auswertungspersonen der zugehörigen Skala. `definition` beschreibt die
+Bezugsgruppe und die Regeln für Auslassungen und andere Fehlwertcodes.
 
 ```{r}
 knitr::kable(ergebnis$sample$responses_by_domain, digits = 1)
@@ -359,6 +302,7 @@ sämtliche Ankeritems ausdrücklich Normierungsblöcken zugeordnet sind, heißen
 „Normierungsitems“. Beide Statistiken verwenden dieselbe Definition
 von `Nvalid`. Der Median erscheint als *Median* = …; Dezimalangaben erhalten
 eine Nachkommastelle, absolute Anzahlen werden ganzzahlig dargestellt.
+[Eingabe für die Bearbeitungszahlen](realdaten.html)
 
 ## Bildungsstandards und Kodierübereinstimmung dokumentieren
 
@@ -370,7 +314,7 @@ Modell passen, das der Bericht beschreibt.
 
 Für eigene Auswertungskapitel können Sie die Ergebnisse der Doppelkodierung
 je Skala hinterlegen. Im folgenden Beispiel beziehen sich die gelieferten
-Kennwerte auf die Pilotierungsitems. `agreement_percent` enthält den Median
+Kennwerte auf die pilotierten Items ohne Ankeritems. `agreement_percent` enthält den Median
 der itembezogenen Übereinstimmungsprozente. `cohen_kappa` enthält das aus
 der Auswertung übernommene Kappa. Die Zahlen sind hier frei gewählt.
 
@@ -378,7 +322,7 @@ der Auswertung übernommene Kappa. Die Zahlen sind hier frei gewählt.
 mit_kodierangaben <- demo
 mit_kodierangaben$config$editorial <- report_editorial(
   revised_standards_2022 = TRUE,
-  pilot_item_reliability = TRUE,
+  reliability_item_set = "pilot_without_anchors",  # Standard
   reliability_by_scale = data.frame(
     scale_id = c("DL", "DH"),
     agreement_percent = c(94, 96),
@@ -389,9 +333,10 @@ validate_report_input(mit_kodierangaben)
 ```
 
 In Mathematik verwenden Sie bei einer globalen Auswertung eine Zeile für
-`MO`. Beziehen sich die Kennwerte auf die Auswahl für den Haupttest, gilt
-`pilot_item_reliability = FALSE`. Ergänzen Sie dann die qualitative
-Einordnung in der Spalte `reliability_description`.
+`MO`. Für Kennwerte zu allen pilotierten Items einschließlich Ankeritems
+verwenden Sie `"all_pilot_items"`. Für die Haupttestauswahl verwenden Sie
+`"main_test_items"` und ergänzen die qualitative Einordnung in
+`reliability_description`.
 
 ## Vorhandene R-Ergebnisse anbinden
 

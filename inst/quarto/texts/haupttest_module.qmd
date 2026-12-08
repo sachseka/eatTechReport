@@ -6,14 +6,14 @@ Die ausgewählten Aufgaben und Items wurden zu
 ```{r}
 #| label: haupttest_module_kennwerte
 #| results: asis
-if (!is.null(results$main_test_results)) {
+if (!is.null(results$main_test_stats)) {
   cat("@tbl-haupttest-itemkennwerte zeigt die durchschnittlichen Lösungshäufigkeiten ",
       "und die arithmetischen Mittel der Logits in den Testmodulen.\n\n", sep = "")
   cat("Table: Durchschnittliche Lösungshäufigkeiten und arithmetische Mittel der Logits ",
       "in den Testmodulen für VERA-3-", value(config$report$main_year),
       ". {#tbl-haupttest-itemkennwerte}\n\n", sep = "")
   cat(eatTechReport:::study_table_markdown(
-    eatTechReport:::report_completion_module_table(results$main_test_results),
+    eatTechReport:::report_completion_module_table(results$main_test_stats),
     c("l", "l", "r", "r", "r"), widths = c(34, 12, 14, 23, 17), config = config))
 }
 ```

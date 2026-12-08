@@ -9,10 +9,9 @@ execute:
   message: false
 ---
 
-Der Baustein zur Kompetenz erwartet bereits vorliegende Plausible Values (PVs) auf
-der 500er-Berichtsskala. Er berücksichtigt die gesamte angegebene Population
-je Skala, ohne Gewichte und ohne Untergruppen. Vollständige PV-Datensätze sind
-Voraussetzung; das Berichtssystem schätzt keine fehlenden Werte nach.
+Der Baustein zur Kompetenz erwartet bereits vorliegende Plausible Values (PVs)
+auf der 500er-Berichtsskala. Er wertet die in `data$pvs` aufgeführten Personen
+je Skala ungewichtet und ohne Untergruppen aus.
 
 ## Zwei Eingabeobjekte
 
@@ -24,27 +23,20 @@ names(demo$data)
 ```
 
 `config` enthält Durchgangsangaben, Bereichs- und Skalenzuordnung sowie
-PV-Kennungen, Kompetenzstufengrenzen und ihre Herkunft. Der Kompetenzbaustein
-verwendet zwei Tabellen aus `data`:
-
-| Tabelle | Spalten | Eine Zeile beschreibt |
-| --- | --- | --- |
-| `population` | `person_id`, `scale_id` | Eine erwartete Person in einer Skala; das Paar ist eindeutig. |
-| `pvs` | `person_id`, `scale_id`, `pv_id`, `value` | Einen numerischen PV-Wert; die Kombination aus Person, Skala und PV-Kennung ist eindeutig. |
-
-Die Tabellen haben genau diese Spalten. IDs und PV-Kennungen sind
-Zeichenketten; `value` enthält endliche Zahlen. Jede konfigurierte Skala
-benötigt mindestens zwei Personen und mindestens einen PV je Person.
+PV-Kennungen, Kompetenzstufengrenzen und ihre Herkunft. `data$pvs` hat genau
+die Spalten `person_id`, `scale_id`, `pv_id` und `value`. Die ersten drei
+Spalten enthalten Zeichenketten, `value` enthält endliche Zahlen. Für jede
+Person und Skala gibt es genau eine Zeile je konfigurierter PV-Kennung.
+Jede konfigurierte Skala benötigt mindestens zwei Personen und eine PV-Kennung.
 
 ```{r}
-knitr::kable(head(demo$data$population))
 knitr::kable(head(demo$data$pvs), digits = 1)
 ```
 
-Die Population wird unabhängig von den PV-Zeilen angegeben. So lässt sich auch
-erkennen, wenn für eine erwartete Person alle PV-Zeilen fehlen. Bei realen Daten
-kommt sie aus dem vollständigen Personenbestand. Ein CSV-Zwischenschritt ist
-nicht erforderlich.
+Die Auswertungsstichprobe je Skala ergibt sich aus den eindeutigen
+Person-Skala-Paaren. Die Vollständigkeitsprüfung erfasst diese Paare. Ein
+Abgleich mit der Fallauswahl zeigt, ob für eine vorgesehene Person auf einer
+Skala der gesamte PV-Satz fehlt.
 
 ## Bereiche und Skalen
 
@@ -88,7 +80,7 @@ Voraussichtlich werden 15 PVs geliefert. Die konkrete Anzahl ergibt sich aus
 Die Personenwerte werden für jeden PV getrennt ausgewertet. Anschließend
 werden die Ergebnisse über die PVs zusammengefasst:
 
-- ***N*:** Anzahl der erwarteten Personen je Skala.
+- ***N*.** Anzahl der eindeutigen Personen in `data$pvs` je Skala.
 - **Mittelwert:** Mittel der Mittelwerte je PV.
 - **Standardabweichung:** Quadratwurzel des Mittels der Stichprobenvarianzen
   je PV; die Varianzen verwenden den Nenner `N - 1`.
@@ -151,6 +143,6 @@ sowie ein nachvollziehbarer Herkunftsnachweis. Das Ändern von `cut_source`
 allein ist keine fachliche Freigabe der Zahlen.
 
 `validate_leistung_input()` prüft unter anderem eindeutige Schlüssel,
-vollständige Person-Skala-PV-Kombinationen, gültige Zuordnungen, endliche Werte
-und streng aufsteigende Cuts. Fehlende Werte führen zu einem Eingabefehler;
-es werden keine Fälle stillschweigend entfernt.
+vollständige PV-Sätze je geliefertem Person-Skala-Paar, gültige Zuordnungen,
+endliche Werte und streng aufsteigende Cuts. Einzelne fehlende PVs innerhalb
+eines gelieferten Satzes führen zu einem Eingabefehler.

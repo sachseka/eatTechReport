@@ -1,26 +1,38 @@
 ## Stichprobe {#pilotierung_stichprobe}
 
+```{r}
+#| label: pilotierung_stichprobe_klassenzahlen
+#| include: false
+n_requested_classes <- results$sample$totals$n_requested_classes
+requested_classes_text <- if (is.na(n_requested_classes)) "" else {
+  paste0(" (angeforderte Stichprobe: ",
+         eatTechReport:::report_text_value(n_requested_classes, config), " Klassen)")
+}
+```
+
 Die insgesamt realisierte Stichprobe umfasste in der Pilotierungsstudie
 `r config$report$pilot_year` im Fach
 `r if (config$report$subject == "de") "Deutsch" else "Mathematik"`
 `r results$sample$totals$n_participating_classes` Klassen der 3.
 Jahrgangsstufe aus `r sum(results$sample$by_state$n_participating_classes > 0)`
-deutschen Ländern (angeforderte Stichprobe:
-`r results$sample$totals$n_requested_classes` Klassen). Für
+deutschen Ländern`r requested_classes_text`. Für
 `r results$sample$totals$n_participants` Schülerinnen und Schüler war die
 Teilnahme dokumentiert.
 In die Auswertung gingen die Daten von
 *N* = `r results$sample$totals$n_analysis_persons` Schülerinnen und Schülern ein.
-@tbl-stichprobe-laender zeigt die Verteilung der angefragten und teilnehmenden
-Klassen sowie der teilnehmenden Schülerinnen und Schüler auf die Länder.
+@tbl-stichprobe-laender zeigt die Verteilung der teilnehmenden Klassen sowie
+der teilnehmenden Schülerinnen und Schüler auf die Länder.
 
 ```{r}
 #| label: pilotierung_stichprobe_laendertabelle
 #| results: asis
 state_table <- eatTechReport:::study_sample_table(results$sample)
+widths <- if ("Klassen angefragt" %in% names(state_table)) {
+  c(23, 15, 16, 17, 29)
+} else c(27, 19, 20, 34)
 cat("\n\nTable: Zusammensetzung der Stichprobe nach Ländern. {#tbl-stichprobe-laender}\n\n")
-cat(eatTechReport:::study_table_markdown(state_table, c("l", rep("r", 4)),
-                                       widths = c(23, 15, 16, 17, 29), config = config))
+cat(eatTechReport:::study_table_markdown(state_table, c("l", rep("r", ncol(state_table) - 1L)),
+                                       widths = widths, config = config))
 cat("\n\n::: {custom-style=\"ReportTableNote\"}\n\n*Anmerkungen.* ",
     eatTechReport:::study_sample_note(results$sample, config),
     "\n\n:::\n\n", sep = "")

@@ -9,14 +9,12 @@
 eatTechReport verbindet vorhandene Auswertungsergebnisse mit redigierbaren
 Quarto-Texten für Technische Berichte zu VERA-3.
 
-Mit `scope = "bericht"` entsteht ein **durchgängiger Beispielbericht bis zum
-Literaturverzeichnis**: Grundlagen, Testdesign, Stichprobe und Kompetenz,
-Haupttest-Auswahl, Aufgabenmatrix und Modul-Stufengrafiken,
-Itemkennwerte, Umrechnungsformeln sowie Hinweise zur Auswertung und Rückmeldung.
+Der **vollständige Bericht bis zum Literaturverzeichnis** umfasst Grundlagen,
+Testdesign, Stichprobe und Kompetenz, Haupttest-Auswahl, Aufgabenmatrix und
+Modul-Stufengrafiken, Itemkennwerte, Umrechnungsformeln sowie Hinweise zur
+Auswertung und Rückmeldung.
 Die Word-Ausgabe verwendet die mitgelieferte, freigegebene Corporate-Vorlage.
 Die Texte lassen sich in 15 öffentlichen Quarto-Bausteinen redigieren.
-Die bisherigen Teilumfänge bleiben verfügbar; `example_report()` verwendet
-weiterhin standardmäßig `scope = "pilotierung"`.
 
 Die Modulstufen werden wie in den bisherigen Berichten dargestellt: Deutsch
 je Skala gemeinsam, Mathematik mit einem eigenen Basismoduldiagramm und
@@ -36,13 +34,13 @@ ihre Textwerte erscheinen ohne zusätzliche Klammern.
 
 ```r
 library(eatTechReport)
-demo <- example_report(scope = "bericht", size = "realistic", seed = 42)
+demo <- example_report(size = "realistic", seed = 42)
 validate_report_input(demo)
 ergebnis <- summarise_report_input(demo)
 ergebnis$design$pool
 ergebnis$sample$characteristics$gender
 ergebnis$descriptives
-ergebnis$main_test_results$module_statistics
+ergebnis$main_test_stats$module_statistics
 plot_performance(demo, scale_id = "DL")
 plot_item_levels(demo, scale_id = "DL", by = "module")
 ```
@@ -57,6 +55,8 @@ standardmäßig 2.400 Personen je Skala. Für schnelle Versuche bleibt
 `size = "small"` verfügbar und der Standard von `example_report()`.
 
 - [Einstieg](articles/einstieg.html): Beispieldaten erzeugen, prüfen und darstellen.
+- Die mitgelieferten Berichtsobjekte für Deutsch und Mathematik laden und
+  mit eigenen Daten befüllen. [Realdaten anbinden](articles/realdaten.html)
 - [Testdesign und Stichprobe](articles/pilotierung.html): R-Eingaben für
   Aufgaben, Hefte, Rücklauf, Hintergrundmerkmale und gültige Antwortzahlen.
 - [Kompetenzkennwerte und PVs](articles/leistung.html): Eingabestruktur,

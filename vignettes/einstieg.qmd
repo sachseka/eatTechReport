@@ -1,5 +1,5 @@
 ---
-title: "Einstieg: Pilotierungsberichte aus R"
+title: "Einstieg: Technische Berichte aus R"
 lang: de
 format:
   html:
@@ -9,14 +9,13 @@ execute:
   message: false
 ---
 
-Der aktuelle Paketstand verbindet Testdesign, Stichprobenbeschreibung und
-Kompetenzdarstellung. Die Eingaben liegen als R-Objekte vor; dieselben
-berechneten Ergebnisse werden in Tabellen und redigierbaren Quarto-Texten
-verwendet. Für Deutsch sind mehrere Kompetenzbereiche möglich; Mathematik
-erhält eine gemeinsame globale Kompetenzskala. Der größere Umfang
-`scope = "bericht"` ergänzt Haupttest-Auswahl und Module, Itemkennwerte und
-Umrechnungsformeln sowie die abschließenden Kapitel bis zur Literatur.
-Der Einstieg beginnt mit dem unveränderten Standardumfang `pilotierung`.
+Das Paket erzeugt vollständige Technische Berichte mit Testdesign,
+Stichprobenbeschreibung, Kompetenzdarstellung, Haupttest-Auswahl und Modulen,
+Itemkennwerten und Umrechnungsformeln sowie den abschließenden Kapiteln bis
+zur Literatur. Die Eingaben liegen als R-Objekte vor. Dieselben berechneten
+Ergebnisse werden in Tabellen und redigierbaren Quarto-Texten verwendet.
+Für Deutsch sind mehrere Kompetenzbereiche möglich. Mathematik erhält eine
+gemeinsame globale Kompetenzskala.
 
 ## Installation
 
@@ -62,7 +61,7 @@ werden damit 2.400 Personen je Skala erzeugt; standardmäßig stehen weiterhin
 15 vollständige PVs je Person und Skala bereit.
 
 ```{r}
-gross <- example_report(scope = "bericht", size = "realistic", seed = 42)
+gross <- example_report(size = "realistic", seed = 42)
 validate_report_input(gross)
 ```
 
@@ -77,8 +76,8 @@ Die Heftversionen überlappen sich und enthalten ausdrücklich gekennzeichnete
 Normierungsblöcke. Die gültigen Bearbeitungszahlen berücksichtigen die
 synthetische Heftzuweisung und nicht bewertbare Antworten. Aufgaben können
 zwischen Haupttestmodulen wiederverwendet werden; ein Teil stammt aus einer
-früheren synthetischen Pilotierungswelle. Aufgabenlabels lassen sich weiterhin
-über `data$main_test$items$task_label` ändern.
+früheren synthetischen Pilotierung. Aufgabentitel stehen in
+`data$main_test$task_label`.
 
 Auch diese größeren Beispiele sind vollständig synthetisch. Ihre
 Itemkennwerte werden aus simulierten Schwierigkeiten und Fähigkeiten erzeugt;
@@ -149,6 +148,10 @@ plot_performance(ma, scale_id = "MO")
 
 ## Weiterarbeiten
 
+Wenn du bereits Auswertungsergebnisse für einen Durchgang hast, führt dich
+[Realdaten anbinden](realdaten.html) mit R-Strukturbäumen durch den Aufbau von
+`config` und `data`.
+
 Wiederkehrende Textangaben können über `config$editorial` geliefert werden:
 
 ```{r}
@@ -184,32 +187,26 @@ die weiteren Felder lassen sich in ergänzenden lokalen Quarto-Kapiteln
 einsetzen. Im Simulationsmodus erscheinen Textvariablen einschließlich
 noch offener Angaben gelb und ohne eckige Klammern.
 
-Mit `example_report(scope = "haupttest_struktur")` lassen sich zusätzlich die
-[Haupttest-Auswahl und Module](haupttest.html) darstellen, einschließlich
-Herkunftswellen und Aufgabenreihenfolgen. Die Auswahl wird als eigenes R-Objekt
-geliefert und nicht automatisch aus der Pilotierung abgeleitet.
+`data$main_test` enthält eine Zeile je Modul-Item-Kombination mit Modul,
+Aufgabe, Domäne und Positionen. Pilotierungsjahre und Kompetenzstufen können
+als Spalten ergänzt werden. [Haupttest-Auswahl und Module](haupttest.html)
 
-Für einen durchgängigen Beispielbericht bis zum Literaturverzeichnis:
+Die Kennwerte je Haupttestmodul lassen sich auch direkt in R ausgeben.
 
 ```{r}
-vollstaendig <- example_report(scope = "bericht", n_persons = 24)
-validate_report_input(vollstaendig)
-knitr::kable(summarise_report_input(vollstaendig)$main_test_results$module_statistics)
+knitr::kable(summarise_report_input(demo)$main_test_stats$module_statistics)
 ```
 
-Dieser Umfang verwendet Schema `0.5.0-draft`. Die Demo-Itemkennwerte und
-Umrechnungskoeffizienten sind **rein synthetisch**. Reale Kennwerte und
+Die Demo-Itemkennwerte und Umrechnungskoeffizienten sind **rein synthetisch**.
+Reale Kennwerte und
 freigegebene Transformationen für Personen und Items kommen aus der
 vorgelagerten Auswertung. Der Haupttest-Artikel beschreibt die zusätzliche
-Eingabe `data$main_test_results`, eigene Aufgabentitel für die Aufgabenmatrix
+Eingabe `data$main_test_stats`, eigene Aufgabentitel für die Aufgabenmatrix
 und die Stufengrafiken: in Deutsch gemeinsam je Skala, in Mathematik mit
 separatem Basismodul und Ergänzungsmodulen gemeinsam je Leitidee.
 
-`example_report()` verwendet standardmäßig `scope = "pilotierung"` und Schema
-`0.3.0-draft`. Für die Kompetenzdarstellung allein steht
-`example_report(scope = "pilotierung_leistung")` zur Verfügung; dieser Umfang
-behält Schema `0.2.0-draft`. Die Funktionen `summarise_leistung_input()` und
-`plot_performance()` können auch mit dem größeren Berichtsobjekt arbeiten.
+`summarise_leistung_input()` und `plot_performance()` greifen gezielt auf die
+Kompetenzdaten des Berichtsobjekts zu.
 
 Der Artikel [Testdesign und Stichprobe](pilotierung.html) beschreibt die neuen
 Eingaben und Zählregeln. [Kompetenzkennwerte und PVs](leistung.html) erläutert

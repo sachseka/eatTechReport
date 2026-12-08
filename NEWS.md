@@ -1,3 +1,33 @@
+# eatTechReport (development version)
+
+* Use one input structure for complete reports. Remove `scope` and
+  `schema_version` from `config`, and remove the `scope` arguments from
+  `example_report()` and `edit_report_texts()`. Set `config$report$data_origin`
+  to `"synthetic"` for simulated data or `"observed"` for real data.
+* Ship complete simulated input objects for German and mathematics. Load
+  `bericht-de.rds` or `bericht-ma.rds` from the package's `examples` directory.
+  `example_report()` replaces `example_leistung_input()` for simulated inputs.
+  The performance helpers check or summarise PV results from a complete
+  report input.
+* Derive analysis membership and person counts from `data$pvs`. Drop the
+  separate `data$population` input. Each supplied person and scale combination
+  requires its complete configured PV set.
+* Supply one row per person in `data$sample`, with optional participation
+  status and background columns. Use `data$class_counts` for class counts by
+  state and `data$item_responses` for valid responses by item and their
+  definition. Both inputs are optional.
+* Build a full report design from an enriched eatPrepTBA unit export with
+  `design_from_eatpreptba()`. The adapter uses item and test plan information
+  in the export and accepts planned breaks separately. Testlets default to
+  blocks. The export can mark norming blocks with `is_norming`.
+* Set the item group for supplied coding agreement with
+  `report_editorial(reliability_item_set = ...)`. The default covers the
+  pilot items excluding anchor items.
+* Supply one row per module and item in `data$main_test`, including module,
+  task and domain information. Add optional `level_label` and `pilot_year`
+  columns for competence-level figures and pilot-study provenance.
+  Supply and retrieve main-test results under `main_test_stats`.
+
 # eatTechReport 0.0.2
 
 * Use `booklet_slots_from_design()` to turn an eatPrepTBA design export and a

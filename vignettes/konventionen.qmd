@@ -27,7 +27,7 @@ konventionen <- report_conventions(
   infit_exception_max = 1.30
 )
 
-demo <- example_report(scope = "bericht")
+demo <- example_report()
 demo$config$conventions <- konventionen
 validate_report_input(demo)
 konventionen$item_selection

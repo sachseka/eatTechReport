@@ -1,12 +1,10 @@
 test_that("editorial values are optional and never change numerical inputs", {
-  for (scope in c("pilotierung_leistung", "pilotierung", "haupttest_struktur", "bericht")) {
-    input <- example_report(scope = scope, n_persons = 4L, n_pv = 1L)
-    before <- summarise_report_input(input)
-    input$config$editorial <- report_editorial(study_period = "Mai 2026",
-      coding_training_sessions = 2L, agreement_percent = 95.5, cohen_kappa = 0.85)
-    expect_true(validate_report_input(input))
-    expect_identical(summarise_report_input(input), before)
-  }
+  input <- example_report(n_persons = 4L, n_pv = 1L)
+  before <- summarise_report_input(input)
+  input$config$editorial <- report_editorial(study_period = "Mai 2026",
+    coding_training_sessions = 2L, agreement_percent = 95.5, cohen_kappa = 0.85)
+  expect_true(validate_report_input(input))
+  expect_identical(summarise_report_input(input), before)
   expect_identical(report_editorial(study_period = NULL), list())
   expect_true(validate_report_editorial(NULL))
   expect_true(validate_report_editorial(list()))
@@ -94,7 +92,7 @@ test_that("the revised standards cite the correct subject without changing cut s
 
 test_that("MS is preferred while existing MM inputs remain supported", {
   for (size in c("small", "realistic")) {
-    input <- example_report("v3_ma_mg_ms", scope = "bericht", size = size, n_persons = 12, n_pv = 2)
+    input <- example_report("v3_ma_mg_ms", size = size, n_persons = 12, n_pv = 2)
     expect_true(validate_report_input(input))
     expect_identical(input$config$domains$domain_id, c("MZ", "MG", "MS", "MR", "MD"))
     expect_identical(input$config$focus_domains, c("MG", "MS"))
@@ -108,7 +106,7 @@ test_that("MS is preferred while existing MM inputs remain supported", {
 })
 
 test_that("mathematics presentation orders domains without changing supplied inputs", {
-  input <- example_report("v3_ma_mg_ms", scope = "haupttest_struktur")
+  input <- example_report("v3_ma_mg_ms")
   expected <- summarise_report_input(input)
   input$config$domains <- input$config$domains[c(5, 4, 3, 2, 1), ]
   before <- input

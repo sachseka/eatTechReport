@@ -27,6 +27,8 @@ navbar:
     articles:
       text: Anleitungen
       menu:
+        - text: Realdaten anbinden
+          href: articles/realdaten.html
         - text: Testdesign und Stichprobe
           href: articles/pilotierung.html
         - text: Kompetenzkennwerte und PVs
@@ -41,7 +43,7 @@ reference:
   - title: Beispieldaten und Eingaben
     contents:
       - example_report
-      - example_leistung_input
+      - design_from_eatpreptba
       - booklet_slots_from_design
       - report_conventions
       - report_editorial
@@ -62,6 +64,7 @@ articles:
     navbar: ~
     contents:
       - einstieg
+      - realdaten
       - pilotierung
       - haupttest
       - konventionen

@@ -9,11 +9,10 @@ execute:
   message: false
 ---
 
-Der Umfang `haupttest_struktur` ergänzt die Pilotierungsabschnitte um die
-ausgewählten Aufgaben und Items der Hauptstudie sowie deren Modulzuordnung.
-Er beschreibt auch ihre Herkunft aus einer oder mehreren Pilotierungswellen.
-Mit `scope = "bericht"` kommen Itemkennwerte, Umrechnungsformeln sowie die
-abschließenden Hinweise zur Auswertung, Rückmeldung und Literatur hinzu.
+Das Haupttestkapitel beschreibt die ausgewählten Aufgaben und Items der
+Hauptstudie, ihre Modulzuordnung und die Jahre ihrer Pilotierung.
+Der Bericht enthält außerdem Itemkennwerte, Umrechnungsformeln sowie die
+abschließenden Hinweise zur Auswertung, Rückmeldung und Literatur.
 Die Auswahl erfolgt in der vorgelagerten Auswertung; das Berichtspaket trifft
 keine Auswahlentscheidung anhand automatisch gesetzter Gütekriterien.
 
@@ -21,7 +20,7 @@ keine Auswahlentscheidung anhand automatisch gesetzter Gütekriterien.
 
 ```{r}
 library(eatTechReport)
-demo <- example_report(scope = "haupttest_struktur", n_persons = 24)
+demo <- example_report(n_persons = 24)
 validate_report_input(demo)
 haupttest <- summarise_report_input(demo)$main_test
 knitr::kable(haupttest$totals)
@@ -30,43 +29,31 @@ knitr::kable(haupttest$modules)
 
 Diese Daten einschließlich Zeiten, Auswahl und Pilotierungsjahren sind
 **synthetisch**. Das Beispiel enthält wiederverwendete Items, mehrere Module
-derselben Domäne und Items aus einer früheren Pilotierungswelle. Für Mathematik
-steht `example_report("v3_ma_mg_ms", scope = "haupttest_struktur")` bereit;
-alle Leitideen bleiben der Skala `MO` zugeordnet.
+derselben Domäne und Items aus einer früheren Pilotierung. Für Mathematik
+steht `example_report("v3_ma_mg_ms")` bereit. Alle Leitideen sind dort der
+Skala `MO` zugeordnet.
 
-Schema `0.4.0-draft` benötigt neben `population`, `pvs`, `design` und `sample`
-den Baustein `main_test`. Die bisherigen Umfänge bleiben unverändert gültig;
-`example_report()` verwendet weiterhin standardmäßig `pilotierung`.
+## Eingabe
 
-## Eingabetabellen
+`data$main_test` ist ein Data Frame mit einer Zeile pro Modul-Item-Kombination.
+Ein wiederverwendetes Item steht mit derselben ID je Modul einmal in der
+Tabelle. Angaben zum selben Modul, zur selben Aufgabe und zum selben Item
+bleiben jeweils einheitlich. [Eingabevorlage für den Haupttest](realdaten.html)
 
-`data$main_test` enthält fünf erforderliche nicht leere R-Datentabellen. IDs und
-Bezeichnungen sind Zeichenketten. Ein Item steht genau einmal im Inventar;
-Wiederverwendungen werden in den Zuordnungstabellen erfasst. Die Tabellen
-enthalten genau die genannten Spalten. Optional kommt die vollständige Tabelle
-`item_levels` hinzu.
+```{r}
+str(head(demo$data$main_test, 3L), vec.len = 1L)
+```
 
-| Tabelle | Spalten | Bedeutung |
-| --- | --- | --- |
-| `items` | `item_id`, `task_id`, `task_label`, `domain_id` | Ausgewählte Items und ihre Aufgabe. Eine Aufgabe hat eine konsistente Bezeichnung und Domäne. |
-| `modules` | `module_id`, `label`, `module_type`, `position`, `duration_minutes` | Modulbezeichnung, Typ (`base`, `supplement`, `domain`), Darstellungsreihenfolge und vorgegebene Bearbeitungszeit. |
-| `module_items` | `module_id`, `item_id`, `task_position`, `item_position` | Ausgewählte Items je Modul; Aufgabenreihenfolge im Modul und Itemreihenfolge innerhalb der Aufgabe. |
-| `waves` | `wave_id`, `pilot_year`, `label` | Dokumentierte Pilotierungswellen mit Jahr und Bezeichnung. Mehrere Wellen im selben Jahr sind möglich. |
-| `item_waves` | `item_id`, `wave_id` | Eine oder mehrere dokumentierte Pilotierungswellen je ausgewähltem Item. |
-| `item_levels` (optional) | `item_id`, `level_label` | Eine fachlich gelieferte Kompetenzstufe je ausgewähltem Item für die Stufengrafiken. |
+`module_position` ordnet die Module im Bericht. `task_position` ordnet
+Aufgaben im Modul, `item_position` die Items innerhalb einer Aufgabe im Modul.
+Die Positionen sind positive ganze Zahlen und dürfen Lücken haben.
+`duration_minutes` ist die geplante Bearbeitungszeit des einzelnen Moduls.
 
-Jedes Item benötigt mindestens eine Modul- und eine Wellenzuordnung. Jedes
-angegebene Modul und jede Welle müssen verwendet werden. Die ausgewählten Items
-müssen nicht im Itempool der aktuell beschriebenen Pilotierung vorkommen:
-Wiederverwendungen aus früheren Wellen sind ausdrücklich möglich.
-
-Positionsangaben sind positive ganze Zahlen. `modules$position` ordnet die
-Darstellung der Module im Bericht; sie beschreibt **keine Testheftzusammenstellung**.
-In einem Modul hat jede Aufgabe eine eindeutige Position. Innerhalb der Aufgabe
-haben ihre Items jeweils eindeutige Positionen. Lücken in den Positionen sind
-zulässig. Alle Zeiten werden ausdrücklich geliefert, nicht aus Pilotblöcken
-oder Fachnamen abgeleitet. Die Modulzeiten werden nicht zu einer individuellen
-Testzeit summiert.
+Mit der optionalen Spalte `pilot_year` lässt sich dokumentieren, in welchen
+Jahren ein Item erprobt wurde. Dafür können auch frühere Pilotierungen
+angegeben werden. Für mehrere Jahre je Item eignet sich eine Listenspalte
+mit Jahresvektoren. Für Stufengrafiken liefert die optionale Spalte
+`level_label` die fachliche Zuordnung.
 
 Mehrere Module einer Deutsch-Domäne sowie Basis- und Ergänzungsmodule sind
 möglich. Ein Modul kann Items mehrerer Domänen enthalten. Domäne und
@@ -75,10 +62,9 @@ keine zusätzlichen Skalen.
 
 ## Aufgabentitel direkt aus R übergeben
 
-Die Aufgabenmatrix übernimmt ihre Texte aus `data$main_test$items$task_label`.
-Alle Items mit derselben `task_id` benötigen denselben Titel. Eine separate
-CSV-Datei oder nachträgliches Ändern der Word-Tabelle ist dafür nicht nötig.
-Eine benannte Zuordnung aus dem Aufgabenkatalog lässt sich direkt übernehmen:
+Die Aufgabenmatrix übernimmt ihre Texte aus `data$main_test$task_label`.
+Alle Zeilen mit derselben `task_id` benötigen denselben Titel. Eine benannte
+Zuordnung aus dem Aufgabenkatalog lässt sich direkt übernehmen.
 
 ```{r}
 benannt <- demo
@@ -88,11 +74,11 @@ aufgabentitel <- c(
   DH_T1 = "Hörbeispiel A",
   DH_T_ALT = "Hörbeispiel B"
 )
-items <- benannt$data$main_test$items
-stopifnot(all(items$task_id %in% names(aufgabentitel)))
-benannt$data$main_test$items$task_label <- unname(aufgabentitel[items$task_id])
+task_ids <- benannt$data$main_test$task_id
+stopifnot(all(task_ids %in% names(aufgabentitel)))
+benannt$data$main_test$task_label <- unname(aufgabentitel[task_ids])
 validate_report_input(benannt)
-knitr::kable(unique(benannt$data$main_test$items[c("task_id", "task_label")]))
+knitr::kable(unique(benannt$data$main_test[c("task_id", "task_label")]))
 ```
 
 Die IDs steuern weiterhin die Zuordnung; redigierbar ist die sichtbare
@@ -112,10 +98,10 @@ knitr::kable(haupttest$tasks)
 knitr::kable(haupttest$waves)
 ```
 
-Wellenzahlen können sich überschneiden, wenn ein Item in mehreren Wellen
-pilotiert wurde. Sie sind dann keine addierbare Zerlegung der Gesamtauswahl.
-Das Ergebnis kennzeichnet diesen Fall mit `source_overlap`; auch im Bericht
-wird auf ihn hingewiesen.
+Ein Item, das in mehreren Jahren erprobt wurde, zählt in jedem seiner
+Pilotierungsjahre. Das Ergebnis kennzeichnet diese Überschneidung mit
+`source_overlap`. Der Bericht nennt die Herkunft, wenn Pilotierungsjahre
+dokumentiert sind.
 
 Die Word-Ausgabe enthält außerdem eine **Aufgabenmatrix** wie Tabelle 3.2 der
 bisherigen Berichte, mit kurzen Modulbezeichnungen als Spalten und den
@@ -137,10 +123,9 @@ Beschriftung und Verweis im Fließtext erhalten die Kapitelnummer automatisch.
 
 ## Itemverteilung auf die Kompetenzstufen
 
-Die optionale Tabelle `item_levels` enthält für jedes ausgewählte Item genau
-eine Stufenzuordnung. `level_label` verwendet eine der Bezeichnungen seiner
-konfigurierten Skala, derzeit Ia, Ib, II, III oder IV. Unbekannte Items,
-doppelte Zuordnungen, fehlende Items und unzulässige Stufen werden zurückgewiesen.
+Die optionale Spalte `level_label` enthält für jedes ausgewählte Item eine
+Stufenzuordnung, die in allen Modulen übereinstimmt. Verwenden Sie die
+Bezeichnungen der konfigurierten Skala, im Beispiel Ia, Ib, II, III oder IV.
 
 Die Zuordnung erfolgt in der vorgelagerten fachlichen Auswertung. Das Paket
 leitet Itemstufen weder aus den Personen-PVs noch aus deren numerischen Cuts ab.
@@ -148,7 +133,7 @@ Für polytome Items muss dort ebenfalls eine fachlich festgelegte Itemstufe
 geliefert werden; diese Grafik zählt Items, nicht einzelne Schwellen.
 
 ```{r}
-demo$data$main_test$item_levels
+unique(demo$data$main_test[c("item_id", "level_label")])
 ```
 
 Die folgenden Grafiken verwenden ausschließlich **synthetische Zuordnungen**.
@@ -177,7 +162,7 @@ weiterhin die globale Kompetenzskala `MO` und dieselbe Größenachse.
 #| fig-height: 3.31
 #| fig-cap: "Verteilung der Items des Mathematik-Basismoduls auf die Kompetenzstufen (synthetisches Beispiel)."
 #| fig-alt: "Einzelne schmale Balken für das globale Basismodul MO-BM; Legende rechts."
-ma <- example_report("v3_ma_mg_ms", scope = "haupttest_struktur", n_persons = 24)
+ma <- example_report("v3_ma_mg_ms", n_persons = 24)
 plot_item_levels(ma, "MO", by = "module", module_ids = "MA_BM")
 ```
 
@@ -219,34 +204,24 @@ bleiben bei Teilmengen erhalten. Die zusätzliche API-Ansicht
 `plot_item_levels(demo, "DL", by = "selection")` zählt jedes ausgewählte
 Item einmal. Der Bericht ergänzt damit keine weitere Gesamtauswahlgrafik.
 
-Bestehende Eingaben ohne `item_levels` bleiben gültig. Dann steht im
-Auswahlkapitel ein sichtbarer Platzhalter für die noch benötigte Zuordnung;
-es werden keine Stufen angenommen. Die Beispiele aus `example_report()`
-enthalten bereits illustrative Zuordnungen.
+Die Stufengrafiken erscheinen, wenn die Spalte `level_label` vorliegt.
+Die Beispiele aus `example_report()` enthalten illustrative Zuordnungen.
 
 ## Itemkennwerte und Umrechnungen im vollständigen Bericht
 
-`scope = "bericht"` verwendet Schema `0.5.0-draft`. Zusätzlich zu den oben
-beschriebenen Eingaben benötigt dieser Umfang `data$main_test_results` mit
-genau den folgenden drei Bausteinen:
+`data$main_test_stats` enthält drei Bausteine. [Eingabevorlage für die Haupttestkennwerte](realdaten.html)
 
-| Baustein | Spalten beziehungsweise Felder | Bedeutung |
-| --- | --- | --- |
-| `item_statistics` | `item_id`, `p_correct`, `logit` | Genau eine Zeile je ausgewähltem Item: Lösungshäufigkeit als Anteil zwischen 0 und 1 sowie Itemschwierigkeit auf der dokumentierten Logit-Metrik. |
-| `transformations` | `scale_id`, `target`, `intercept`, `slope`, `source_label` | Je verwendeter Skala eine Zeile für Personen (`person`) und eine für Items (`item`); endliche Koeffizienten mit positivem `slope` sowie eine Quellen- oder Standangabe. |
-| `definitions` | `p_correct`, `logit`, `population` | Benannte Liste mit je einem Beschreibungstext für Lösungshäufigkeit, Logit-Metrik und zugrunde liegende Auswertungspopulation. |
-
-Die Tabellen haben genau die angegebenen Spalten. Itemkennwerte müssen
-vollständig sein; unbekannte oder doppelte Item-IDs werden zurückgewiesen.
-Die Definition der Lösungshäufigkeit muss Erfolgskriterium und Prozentnenner
-erläutern, insbesondere für mehrstufig bewertete Items. Die Logitwerte müssen
-innerhalb einer Skala auf derselben, ausdrücklich beschriebenen Metrik liegen.
-Die Kennwerte beziehen sich auf die Pilotierungsdaten der ausgewählten Items.
+- `item_statistics` enthält je ausgewähltem Item eine Zeile mit
+  `item_id`, Lösungshäufigkeit (`p_correct` als Anteil von 0 bis 1) und
+  kalibrierter Itemschwierigkeit (`logit`).
+- `transformations` enthält je verwendeter Skala (`scale_id`) die Zeilen
+  `target = "person"` und `target = "item"`, jeweils mit `intercept`,
+  positivem `slope` und Herkunft der Koeffizienten (`source_label`).
+- `definitions` beschreibt die Logit-Metrik, die Auswertungsstichprobe und
+  das Erfolgskriterium sowie den Nenner der Lösungshäufigkeit.
 
 ```{r}
-vollstaendig <- example_report(scope = "bericht", n_persons = 24)
-validate_report_input(vollstaendig)
-ergebnisse <- summarise_report_input(vollstaendig)$main_test_results
+ergebnisse <- summarise_report_input(demo)$main_test_stats
 knitr::kable(ergebnisse$module_statistics)
 knitr::kable(ergebnisse$transformations)
 ```
@@ -257,60 +232,52 @@ auf der Berichtsskala, jeweils getrennt nach Skala. Die Word-Tabelle zeigt die
 Itemzahl und die beiden Mittelwerte; Lösungshäufigkeiten erscheinen dort in
 Prozent statt als Anteil. Jedes Item geht je Modul einmal ein. Diese Kennwerte
 beschreiben die Items und sind keine Kennwerte der Personenkompetenz.
-Das Ergebnis `item_statistics` enthält außerdem die aus den gelieferten
-Itemkoeffizienten berechneten Berichtswerte (`report_score`).
+Das Ergebnis `item_statistics` enthält für jedes Item außerdem die aus
+seinem Logitwert berechnete Schwierigkeit auf der Berichtsskala (`report_score`).
 
-Für beide Transformationsziele gilt:
+`intercept` ist der Berichtswert bei einem Logitwert von null. `slope` gibt
+an, um wie viele Berichtspunkte der Wert je zusätzlichem Logit steigt.
 
 $$
 \text{Berichtswert} = \text{intercept} + \text{slope} \cdot \text{Logitwert}
 $$
 
-Dies ist die Form der gelieferten R-Koeffizienten. In der Word-Ausgabe steht
-die Personentransformation innerhalb der Auswertungshinweise in Abschnitt 3.2
-in der bisherigen Referenzform:
+Mit `intercept = 500` und `slope = 50` entsprechen 0,40 Logits also
+`500 + 50 * 0.40 = 520` Berichtspunkten. Die Zeilen für `target = "item"`
+liefern die Koeffizienten für diese Berechnung, einschließlich einer
+gegebenenfalls eingesetzten Verschiebung des Lösungswahrscheinlichkeitskriteriums.
+Aus den Zeilen für `target = "person"` dokumentiert Abschnitt 3.2 die
+äquivalente Referenzform für Personen.
 
 $$
 \text{Berichtswert} = 500 + \frac{100}{SD_{\mathrm{ref}}}
 \left(\text{Logitwert} - M_{\mathrm{ref}}\right).
 $$
 
-Die zugehörige Tabelle verwendet die algebraisch äquivalenten Werte
-`SD_ref = 100 / slope` und `M_ref = (500 - intercept) / slope` aus den
-gelieferten Zeilen mit `target = "person"`. Dadurch werden weder neue
-Referenzwerte geschätzt noch historische Koeffizienten eingesetzt.
-Die Referenzwertetabelle zeigt drei Nachkommastellen; die R-Ergebnisse behalten
-die ursprünglichen Koeffizienten ohne diese Darstellungsrundung.
-Die getrennten affinen Personen- und Itemformelblöcke werden im Bericht
-nicht zusätzlich ausgegeben. Die Itemkoeffizienten bleiben für die
-Berechnung von `item_statistics$report_score` verfügbar; sie werden wegen
-einer möglichen Verschiebung des Lösungswahrscheinlichkeitskriteriums
-nicht als Referenzmittelwert und -standardabweichung interpretiert.
+Die zugehörige Tabelle zeigt `SD_ref = 100 / slope` und
+`M_ref = (500 - intercept) / slope` auf drei Nachkommastellen. Die
+ursprünglichen Koeffizienten stehen in den R-Ergebnissen.
 
-**Die Koeffizienten im Beispiel sind ausschließlich synthetisch und keine
-freigegebenen VERA-Umrechnungen.** Reale Koeffizienten einschließlich einer
-gegebenenfalls nötigen Anpassung des Lösungswahrscheinlichkeitskriteriums
-für Items werden in der vorgelagerten Auswertung festgelegt. Das Paket leitet
-sie weder aus den Personen-PVs noch aus den Kompetenzstufengrenzen ab.
-Personen-PVs liegen bereits auf der 500er-Berichtsskala vor und werden für
-die Kompetenzdarstellung nicht erneut umgerechnet.
+Für Realdaten verwenden Sie die freigegebenen Koeffizienten aus der
+vorgelagerten Skalierung. Die Koeffizienten im Beispiel sind synthetisch.
+In `data$pvs` stehen die Personen-PVs bereits auf der 500er-Berichtsskala.
 
 ## Redaktion und Word-Ausgabe
 
 ```{r}
 #| eval: false
-edit_report_texts("lokal/redaktion-bericht", scope = "bericht")
+edit_report_texts("lokal/redaktion-bericht")
 bericht <- render_report(
-  config = vollstaendig$config,
-  data = vollstaendig$data,
+  config = demo$config,
+  data = demo$data,
   text_dir = "lokal/redaktion-bericht",
   output_dir = "lokal/bericht-de"
 )
 ```
 
-Der vollständige Umfang verwendet **15 öffentliche Quarto-Bausteine**.
-Zu den zehn Bausteinen von `haupttest_struktur`, einschließlich
-`haupttest_auswahl.qmd` und `haupttest_module.qmd`, kommen fünf hinzu:
+Der Bericht verwendet **15 öffentliche Quarto-Bausteine**. Zu den Dateien
+für Haupttest und Schlusskapitel gehören `haupttest_auswahl.qmd` und
+`haupttest_module.qmd` sowie die folgenden Bausteine.
 
 - `haupttest_itemprofil.qmd`: bleibt für bestehende Redaktionsordner erhalten;
   die Standardausgabe der Itemkennwerte steht in `haupttest_module.qmd`;
@@ -321,13 +288,11 @@ Zu den zehn Bausteinen von `haupttest_struktur`, einschließlich
 - `rueckmeldung_empfehlungen.qmd`: Empfehlungen für die Rückmeldung;
 - `literatur.qmd`: Literaturverzeichnis.
 
-Die Voreinstellung `pilotierung` bleibt bei acht Bausteinen. Auswahlbegründungen
-und weitere noch offene Textvariablen stehen als beschreibende Hinweise ohne
-eckige Klammern im Text; im Simulationsmodus werden sie gelb markiert. Wiederkehrende
+Auswahlbegründungen und weitere noch offene Textvariablen stehen als
+beschreibende Hinweise ohne eckige Klammern im Text; im Simulationsmodus werden
+sie gelb markiert. Wiederkehrende
 Angaben lassen sich über `config$editorial = report_editorial(...)` übergeben.
-Der Textordner
-muss alle Bausteine des beim Rendern gewählten Umfangs enthalten. Vorhandene
-Redaktion wird nicht automatisch auf eine neue Kapitelstruktur umgestellt.
+Der Textordner muss alle 15 Bausteine enthalten.
 Bei Arbeitsordnern mit den früheren separaten Itemkennwerte- und
 Transformationskapiteln sind die Inhalte in `haupttest_module.qmd`
 beziehungsweise `haupttest_auswertungshinweise.qmd` einzuordnen. Die alten

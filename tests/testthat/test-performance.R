@@ -1,7 +1,6 @@
 test_that("synthetic profiles use the agreed identifiers and defaults", {
-  de <- example_leistung_input()
-  ma <- example_leistung_input("v3_ma_mg_mm")
-  expect_identical(example_report(scope = "pilotierung_leistung"), de)
+  de <- example_report()
+  ma <- example_report("v3_ma_mg_mm")
   expect_identical(names(de$config$scales), c("DL", "DH"))
   expect_identical(de$config$domains$domain_id, c("DL", "DH"))
   expect_identical(de$config$domains$scale_id, c("DL", "DH"))
@@ -36,25 +35,25 @@ test_that("example generation preserves RNG state and separates seeds and years"
     }
   }, add = TRUE)
   if (had_seed) rm(list = ".Random.seed", envir = .GlobalEnv)
-  de <- example_leistung_input()
+  de <- example_report()
   expect_false(exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
   set.seed(123)
   saved_state <- get(".Random.seed", envir = .GlobalEnv)
-  expect_identical(example_leistung_input(), de)
+  expect_identical(example_report(), de)
   expect_identical(get(".Random.seed", envir = .GlobalEnv), saved_state)
-  other_seed <- example_leistung_input(seed = 43L)
-  other_years <- example_leistung_input(main_year = 2028L, pilot_year = 2027L)
+  other_seed <- example_report(seed = 43L)
+  other_years <- example_report(main_year = 2028L, pilot_year = 2027L)
   expect_false(identical(de$data, other_seed$data))
   expect_identical(de$config, other_seed$config)
-  expect_identical(de$data, other_years$data)
+  expect_identical(de$data$pvs, other_years$data$pvs)
   expect_identical(other_years$config$report$main_year, 2028L)
   expect_identical(other_years$config$report$pilot_year, 2027L)
-  expect_error(example_leistung_input(main_year = NA_real_), "main_year")
-  expect_error(example_leistung_input(pilot_year = 2026.5), "pilot_year")
+  expect_error(example_report(main_year = NA_real_), "main_year")
+  expect_error(example_report(pilot_year = 2026.5), "pilot_year")
 })
 
 test_that("all German domains have their own scale and configurable labels", {
-  input <- example_leistung_input()
+  input <- example_report()
   code_map <- c(DL = "DO", DH = "DS")
   input$config$domains$domain_id <- unname(code_map[input$config$domains$domain_id])
   input$config$domains$scale_id <- unname(code_map[input$config$domains$scale_id])
@@ -62,7 +61,6 @@ test_that("all German domains have their own scale and configurable labels", {
   names(input$config$scales) <- c("DO", "DS")
   input$config$scales$DO$label <- "Orthografie"
   input$config$scales$DS$label <- "Sprachgebrauch"
-  input$data$population$scale_id <- unname(code_map[input$data$population$scale_id])
   input$data$pvs$scale_id <- unname(code_map[input$data$pvs$scale_id])
   expect_true(validate_leistung_input(input))
   expect_identical(summarise_leistung_input(input)$descriptives$scale_id, c("DO", "DS"))
@@ -75,7 +73,7 @@ test_that("all German domains have their own scale and configurable labels", {
 })
 
 test_that("PV summaries use sample variance then aggregate results", {
-  toy <- example_leistung_input("v3_ma_mg_mm", n_persons = 2L, n_pv = 2L)
+  toy <- example_report("v3_ma_mg_mm", n_persons = 2L, n_pv = 2L)
   toy$data$pvs$value[toy$data$pvs$pv_id == "pv01"] <- c(400, 600)
   toy$data$pvs$value[toy$data$pvs$pv_id == "pv02"] <- c(600, 400)
   result <- summarise_leistung_input(toy)
@@ -94,7 +92,7 @@ test_that("PV summaries use sample variance then aggregate results", {
 })
 
 test_that("exact cuts belong to the higher level and row order is irrelevant", {
-  boundaries <- example_leistung_input("v3_ma_mg_mm", n_persons = 5L, n_pv = 1L)
+  boundaries <- example_report("v3_ma_mg_mm", n_persons = 5L, n_pv = 1L)
   boundaries$data$pvs$value <- c(399, 400, 475, 550, 625)
   expected <- summarise_leistung_input(boundaries)
   expect_equal(expected$percentages$proportion, rep(0.2, 5L))
@@ -102,17 +100,18 @@ test_that("exact cuts belong to the higher level and row order is irrelevant", {
   expect_equal(summarise_leistung_input(boundaries), expected)
 })
 
-test_that("missing cells, persons, scales and entire PV sets are detected", {
-  de <- example_leistung_input()
+test_that("missing cells, scales and entire PV draws are detected", {
+  de <- example_report()
   keep <- list(seq_len(nrow(de$data$pvs)) != 1L,
-               de$data$pvs$person_id != "demo_001",
-               de$data$pvs$scale_id != "DH",
                de$data$pvs$pv_id != "pv15")
   for (selection in keep) {
     incomplete <- de
     incomplete$data$pvs <- incomplete$data$pvs[selection, ]
     expect_error(validate_leistung_input(incomplete), "fehlende")
   }
+  incomplete <- de
+  incomplete$data$pvs <- incomplete$data$pvs[incomplete$data$pvs$scale_id != "DH", ]
+  expect_error(validate_leistung_input(incomplete), "konfigurierten Skalen")
   for (value in c(NA_real_, NaN, Inf, -Inf)) {
     invalid <- de
     invalid$data$pvs$value[1L] <- value
@@ -120,17 +119,28 @@ test_that("missing cells, persons, scales and entire PV sets are detected", {
   }
 })
 
+test_that("complete person-scale pairs in the PV table define scale sample sizes", {
+  input <- example_report(n_persons = 3L, n_pv = 2L)
+  pvs <- input$data$pvs
+  input$data$pvs <- pvs[!(pvs$person_id == "demo_001" & pvs$scale_id == "DL"), ]
+  expect_true(validate_leistung_input(input))
+  expect_identical(summarise_leistung_input(input)$descriptives$n_persons, c(2L, 3L))
+
+  input$data$pvs <- pvs[pvs$person_id == "demo_003" | pvs$scale_id == "DH", ]
+  expect_error(validate_leistung_input(input), "mindestens zwei Personen")
+})
+
 test_that("ambiguous keys, invalid references and unsupported modes fail", {
-  de <- example_leistung_input()
+  de <- example_report()
   duplicate <- de
   duplicate$data$pvs <- rbind(duplicate$data$pvs, duplicate$data$pvs[1L, ])
   expect_error(validate_leistung_input(duplicate), "doppelte Person-Skala-PV")
-  duplicate <- de
-  duplicate$data$population <- rbind(duplicate$data$population, duplicate$data$population[1L, ])
-  expect_error(validate_leistung_input(duplicate), "doppelte Person-Skala")
   extra <- de
   extra$data$pvs$pv_id[1L] <- "pv99"
   expect_error(validate_leistung_input(extra), "unerwartete")
+  extra <- de
+  extra$data$pvs$scale_id[1L] <- "MO"
+  expect_error(validate_leistung_input(extra), "konfigurierten Skalen")
   weighted <- de
   weighted$config$performance$weighted <- TRUE
   expect_error(validate_leistung_input(weighted), "ohne Gewichte")
@@ -146,7 +156,7 @@ test_that("ambiguous keys, invalid references and unsupported modes fail", {
   observed <- de
   observed$config$report$data_origin <- "observed"
   expect_error(validate_leistung_input(observed), "Demo-Cuts")
-  ma <- example_leistung_input("v3_ma_mg_mm")
+  ma <- example_report("v3_ma_mg_mm")
   ma$config$scales$MG <- ma$config$scales$MO
   ma$config$domains$scale_id[4L] <- "MG"
   expect_error(validate_leistung_input(ma), "ausschliesslich")

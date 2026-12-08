@@ -2,7 +2,7 @@
 % Please edit documentation in R/performance.R
 \name{example_report}
 \alias{example_report}
-\title{Generate example inputs for the implemented report scope}
+\title{Generate synthetic inputs for a complete technical report}
 \usage{
 example_report(
   profile = "v3_de_lesen_zuhoeren",
@@ -11,7 +11,6 @@ example_report(
   n_pv = 15L,
   main_year = 2027L,
   pilot_year = 2026L,
-  scope = c("pilotierung", "pilotierung_leistung", "haupttest_struktur", "bericht"),
   authors = NULL,
   affiliation = NULL,
   size = c("small", "realistic")
@@ -33,12 +32,6 @@ domain code; new inputs use \code{MS}.}
 
 \item{pilot_year}{Pilot year, supplied independently of \code{main_year}.}
 
-\item{scope}{\code{"pilotierung"} includes the implemented pilot-study sections;
-\code{"pilotierung_leistung"} returns the earlier performance-only example;
-\code{"haupttest_struktur"} also includes main-test selection and module structure.
-\code{"bericht"} adds item statistics, illustrative transformations and all final
-report chapters through the reference list.}
-
 \item{authors}{Character vector of report authors in display order.
 NULL uses visible placeholders. Stored in \code{config$report$authors}.}
 
@@ -46,28 +39,30 @@ NULL uses visible placeholders. Stored in \code{config$report$authors}.}
 supplies separate lines. NULL uses a visible placeholder. Stored in
 \code{config$report$affiliation}.}
 
-\item{size}{\code{"small"} keeps the compact examples; \code{"realistic"} supplies
-larger synthetic item pools, overlapping booklets, multiple classes and
-main-test tasks. With \code{"realistic"}, omitted \code{n_persons} defaults to 2400
-per scale instead of 24. An explicitly supplied \code{n_persons} is respected.}
+\item{size}{\code{"small"} uses compact examples. \code{"realistic"} supplies larger
+item pools, overlapping booklets, multiple classes and main-test tasks.
+With \code{"realistic"}, omitted \code{n_persons} defaults to 2400 per scale instead
+of 24. An explicitly supplied \code{n_persons} is respected.}
 }
 \value{
-A \code{config} and \code{data} list. The pilot-study scope uses schema
-\verb{0.3.0-draft} and adds \code{design} and \code{sample} to the performance input tables.
-The extended scope uses schema \verb{0.4.0-draft} and also adds \code{main_test}.
-Scope \code{bericht} uses \verb{0.5.0-draft} and adds \code{main_test_results}; its affine
-transformation coefficients and item statistics are synthetic examples.
+A list with \code{config} and \code{data} for \code{\link[=validate_report_input]{validate_report_input()}} and
+\code{\link[=render_report]{render_report()}}. The data include \code{pvs}, \code{design}, \code{sample}, \code{main_test}
+and \code{main_test_stats}, along with optional \code{class_counts} and
+\code{item_responses} for the pilot study.
 }
 \description{
-A convenient entry point for synthetic report inputs. By default this includes
-test design, sample composition and performance. All example populations,
-item counts, booklet arrangements and cuts are illustrative, not real study
-results. The performance-only scope remains available explicitly.
+Create a VERA-3 example with test design, sample, pilot-study performance,
+main-test selection and item results. All values are simulated.
+}
+\details{
+\code{config$report$data_origin} is \code{"synthetic"}. The default pilot year,
+numerical cuts and transformation coefficients are illustrative. The number
+of PVs is configurable. The caller's random state is restored.
 }
 \examples{
-demo <- example_report(profile = "v3_ma_mg_mm", seed = 42)
-summarise_leistung_input(demo)$descriptives
+demo <- example_report(profile = "v3_ma_mg_ms", seed = 42)
+summarise_report_input(demo)$descriptives
 }
 \seealso{
-\code{\link[=render_report]{render_report()}}
+\code{\link[=validate_report_input]{validate_report_input()}}, \code{\link[=summarise_report_input]{summarise_report_input()}}, \code{\link[=render_report]{render_report()}}
 }

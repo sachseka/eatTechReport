@@ -1,19 +1,19 @@
 main_results_fixture <- function(profile = "v3_de_lesen_zuhoeren") {
-  config <- example_leistung_input(profile)$config
+  config <- example_report(profile)$config
   main_test <- example_main_test_data(config)
   list(config = config, main_test = main_test,
-       data = example_main_test_results(config, main_test))
+       data = example_main_test_stats(config, main_test))
 }
 
 test_that("final item summaries use supplied affine item transformations", {
   for (profile in c("v3_de_lesen_zuhoeren", "v3_ma_mg_mm")) {
     fixture <- main_results_fixture(profile)
-    expect_true(validate_main_test_results(fixture$data, fixture$config, fixture$main_test))
-    result <- summarise_main_test_results(fixture$data, fixture$config, fixture$main_test)
+    expect_true(validate_main_test_stats(fixture$data, fixture$config, fixture$main_test))
+    result <- summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test)
     expect_equal(stats::plogis((result$item_statistics$report_score - 500) / 100 -
                                 result$item_statistics$logit),
                  rep(0.625, nrow(result$item_statistics)))
-    expect_equal(nrow(result$item_statistics), nrow(fixture$main_test$items))
+    expect_equal(nrow(result$item_statistics), length(unique(fixture$main_test$item_id)))
     expect_gt(sum(result$module_statistics$n_items), nrow(result$item_statistics))
     expect_identical(result$transformations$target,
                      rep(c("person", "item"), length(unique(result$item_statistics$scale_id))))
@@ -26,14 +26,16 @@ test_that("module statistics distinguish reused items and mixed scale modules", 
   fixture <- main_results_fixture()
   fixture$data$item_statistics$p_correct <- seq_len(nrow(fixture$data$item_statistics)) / 10
   fixture$data$item_statistics$logit <- seq_len(nrow(fixture$data$item_statistics))
-  extra <- fixture$main_test$module_items[fixture$main_test$module_items$module_id == "DH_BM", ]
-  extra$module_id <- "DL_BM"
+  main <- fixture$main_test
+  extra <- main[main$module_id == "DH_BM", ]
+  module_fields <- c("module_id", "module_label", "module_type", "module_position", "duration_minutes")
+  extra[module_fields] <- main[match("DL_BM", main$module_id), module_fields]
   extra$task_position <- extra$task_position + 10
-  fixture$main_test$module_items <- rbind(fixture$main_test$module_items, extra)
-  result <- summarise_main_test_results(fixture$data, fixture$config, fixture$main_test)
+  fixture$main_test <- rbind(main, extra)
+  result <- summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test)
   for (i in seq_len(nrow(result$module_statistics))) {
     row <- result$module_statistics[i, ]
-    ids <- fixture$main_test$module_items$item_id[fixture$main_test$module_items$module_id == row$module_id]
+    ids <- fixture$main_test$item_id[fixture$main_test$module_id == row$module_id]
     selected <- subset(result$item_statistics, item_id %in% ids & scale_id == row$scale_id)
     expect_equal(row$n_items, nrow(selected))
     expect_equal(row$mean_p_correct, mean(selected$p_correct))
@@ -46,21 +48,21 @@ test_that("module statistics distinguish reused items and mixed scale modules", 
 
 test_that("summaries are stable under row and column reordering", {
   fixture <- main_results_fixture()
-  expected <- summarise_main_test_results(fixture$data, fixture$config, fixture$main_test)
+  expected <- summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test)
   reorder <- function(x) x[rev(seq_len(nrow(x))), rev(names(x)), drop = FALSE]
-  fixture$main_test <- lapply(fixture$main_test, reorder)
+  fixture$main_test <- reorder(fixture$main_test)
   fixture$data$item_statistics <- reorder(fixture$data$item_statistics)
   fixture$data$transformations <- reorder(fixture$data$transformations)
   fixture$data$definitions <- rev(fixture$data$definitions)
-  expect_identical(summarise_main_test_results(fixture$data, fixture$config, fixture$main_test), expected)
-  expect_identical(example_main_test_results(fixture$config, fixture$main_test),
-                   example_main_test_results(fixture$config, lapply(fixture$main_test, reorder)))
+  expect_identical(summarise_main_test_stats(fixture$data, fixture$config, fixture$main_test), expected)
+  expect_identical(example_main_test_stats(fixture$config, fixture$main_test),
+                   example_main_test_stats(fixture$config, reorder(fixture$main_test)))
 })
 
 test_that("transformations require exactly both purposes for the used scales", {
   fixture <- main_results_fixture()
   valid <- fixture$data
-  check <- function(data) validate_main_test_results(data, fixture$config, fixture$main_test)
+  check <- function(data) validate_main_test_stats(data, fixture$config, fixture$main_test)
   data <- valid
   data$transformations <- data$transformations[-1L, ]
   expect_error(check(data), "person und item fuer jede")
@@ -86,7 +88,7 @@ test_that("transformations require exactly both purposes for the used scales", {
 test_that("invalid item statistics fail before summarising", {
   fixture <- main_results_fixture()
   valid <- fixture$data
-  check <- function(data) validate_main_test_results(data, fixture$config, fixture$main_test)
+  check <- function(data) validate_main_test_stats(data, fixture$config, fixture$main_test)
   data <- valid
   data$item_statistics <- data$item_statistics[-1L, ]
   expect_error(check(data), "jedes ausgewaehlte Item")
@@ -114,7 +116,7 @@ test_that("invalid item statistics fail before summarising", {
 test_that("affine coefficients and explanatory metadata are explicit and finite", {
   fixture <- main_results_fixture()
   valid <- fixture$data
-  check <- function(data) validate_main_test_results(data, fixture$config, fixture$main_test)
+  check <- function(data) validate_main_test_stats(data, fixture$config, fixture$main_test)
   for (value in list(0, -1, Inf, NA_real_, "100", 1 + 1i)) {
     data <- valid
     data$transformations$slope[1L] <- value
@@ -147,11 +149,11 @@ test_that("affine coefficients and explanatory metadata are explicit and finite"
 test_that("input structure is strict and transformation purposes stay distinct", {
   fixture <- main_results_fixture()
   valid <- fixture$data
-  check <- function(data) validate_main_test_results(data, fixture$config, fixture$main_test)
-  expect_error(check(valid[-1L]), "main_test_results erwartet genau")
+  check <- function(data) validate_main_test_stats(data, fixture$config, fixture$main_test)
+  expect_error(check(valid[-1L]), "main_test_stats erwartet genau")
   data <- valid
   data$unknown <- TRUE
-  expect_error(check(data), "main_test_results erwartet genau")
+  expect_error(check(data), "main_test_stats erwartet genau")
   data <- valid
   data$item_statistics$extra <- 1
   expect_error(check(data), "item_statistics muss.*genau")
@@ -161,11 +163,11 @@ test_that("input structure is strict and transformation purposes stay distinct",
   data <- valid
   data$item_statistics$logit <- as.list(data$item_statistics$logit)
   expect_error(check(data), "eindimensionale Spalten")
-  before <- summarise_main_test_results(valid, fixture$config, fixture$main_test)
+  before <- summarise_main_test_stats(valid, fixture$config, fixture$main_test)
   data <- valid
   data$transformations$intercept[data$transformations$target == "person"] <- 1200
   fixture$config$scales$DL$cuts <- fixture$config$scales$DL$cuts + 100
-  after <- summarise_main_test_results(data, fixture$config, fixture$main_test)
+  after <- summarise_main_test_stats(data, fixture$config, fixture$main_test)
   expect_identical(after$item_statistics, before$item_statistics)
   expect_identical(after$module_statistics, before$module_statistics)
 })

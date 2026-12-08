@@ -2,7 +2,7 @@
 % Please edit documentation in R/report-input.R
 \name{validate_report_input}
 \alias{validate_report_input}
-\title{Validate inputs for the implemented technical-report sections}
+\title{Validate inputs for a complete technical report}
 \usage{
 validate_report_input(input)
 }
@@ -13,51 +13,57 @@ validate_report_input(input)
 Invisibly \code{TRUE}, or an error identifying invalid input.
 }
 \description{
-Validate the performance component and, for the pilot-study scope, the item
-inventory, booklet design, participation, sample characteristics and counts
-of valid item responses. No cases are excluded or imputed by the report.
+Validate pilot-study performance, design and sample, along with main-test
+selection, item statistics and scale transformations. The analysis
+population is defined by the supplied PV data.
 }
 \details{
-Scope \code{pilotierung} uses schema \verb{0.3.0-draft} and requires
-\code{data$population}, \code{data$pvs}, \code{data$design} and \code{data$sample}. The earlier
-performance-only scope \code{pilotierung_leistung} remains supported unchanged.
-Lists and tables must contain the fields of the selected schema; arbitrary
-additional fields are rejected. Design blocks may additionally contain
+\code{data} requires \code{pvs}, \code{design}, \code{sample}, \code{main_test}
+and \code{main_test_stats}. Optional \code{class_counts} and \code{item_responses}
+supplement pilot-study reporting. \code{config$report$data_origin} is
+\code{"synthetic"} for simulated data or \code{"observed"} for real results.
+Design blocks may additionally contain
 logical \code{is_norming} values without missing entries. This explicit flag
 controls norming-block shading; anchor items alone do not imply it.
-All scopes optionally accept \code{config$conventions}, created with
-\code{\link[=report_conventions]{report_conventions()}}. These thresholds populate report text; they do not
-select items or change supplied results. Older inputs without this block
-remain valid.
+Optional \code{config$conventions}, created with \code{\link[=report_conventions]{report_conventions()}},
+supplies thresholds for report text.
 Optional \code{config$editorial}, created with \code{\link[=report_editorial]{report_editorial()}}, supplies
 study-specific text values and explicit statements about procedures.
-Scope \code{haupttest_struktur} uses schema \verb{0.4.0-draft} and additionally requires
-\code{data$main_test}: selected items, modules, ordered item membership and
-documented pilot-wave membership. It extends the draft with main-test
-selection and structure, not item-quality profiles or transformations.
-Each selected item's \code{task_label} and \code{domain_id} must agree within its
-\code{task_id}. Labels are supplied in \code{data$main_test$items} and used in the
-report's task matrix. This inventory is independent of the current pilot
-inventory; selected items may originate in earlier pilot waves.
-Optional \code{data$main_test$item_levels} supplies exactly one \code{level_label}
-per selected \code{item_id}, using the labels of its configured scale. These
-upstream assignments enable item-level figures; no assignment is inferred
-from person PVs or numerical cut values.
-Scope \code{bericht} uses schema \verb{0.5.0-draft} and additionally requires
-\code{data$main_test_results}: complete item statistics, explicitly supplied
-affine transformations for persons and items, and their definitions. It
-includes the final report chapters through interpretation and references.
+\code{data$main_test} is a data frame with one row per item and module.
+Supply \code{module_id}, \code{module_label}, \code{module_type}, \code{module_position},
+\code{duration_minutes}, \code{task_id}, \code{task_label}, \code{task_position},
+\code{item_id}, \code{item_position} and \code{domain_id}. Use the same metadata
+each time a module, task or item occurs. The selected items can include
+items piloted in earlier years. Optional \code{pilot_year} records one year
+per row or uses a list column for items piloted in multiple years.
+Optional \code{level_label} supplies the upstream competence-level assignment
+for every selected item and enables the corresponding figures.
+\code{data$main_test_stats} contains complete item statistics, explicitly
+supplied affine transformations for persons and items, and their definitions.
 Item statistics contain finite \code{logit} values and \code{p_correct} values
 between zero and one for every selected item. Each scale used by selected
 items requires one \code{person} and one \code{item} transformation, with finite
 \code{intercept}, positive finite \code{slope} and a nonempty \code{source_label}.
-The formula is \code{report_score = intercept + slope * logit}.
-Sample composition describes the distinct persons in \code{data$population};
-participation and class returns are reported separately. Missing categorical
-values form a separate category and remain in percentage denominators.
-Counts of valid responses use the analysis population of the corresponding
-scale; their upstream scoring and missing-value rules must be described in
-\code{data$sample$response_definition}.
+The formula is \code{report_score = intercept + slope * logit}. The intercept
+is the report score at logit zero. The slope is the change in report
+points per one-logit increase. Item coefficients convert item difficulty;
+person coefficients document the reference metric.
+\code{data$sample} has one row per person with \code{person_id}, \code{land} and
+\code{class_id}. Optional \code{participation_status} defaults to \code{"usable"};
+alternatives are \code{"only_missing"} and \code{"technical_failure"}.
+Optional columns \code{age} (years), \code{gender}, \code{family_language} and
+\code{altered_conditions} describe the distinct persons in \code{data$pvs}.
+Omitted columns indicate uncollected characteristics. Missing categorical values
+form a separate category and remain in percentage denominators.
+\code{altered_conditions_reason} can document actual exclusions for
+participants without PVs.
+\code{data$class_counts} supplies \code{n_requested_classes} and
+\code{n_participating_classes} per \code{land}. Otherwise the reported class count
+comes from distinct state and class pairs among usable participants.
+\code{data$item_responses} supplies \code{counts} with \code{item_id} and \code{n_valid}
+for every design item, plus \code{definition} describing the analysis group,
+scoring and missing-value rules. Counts use the analysis population of
+the corresponding scale.
 }
 \examples{
 validate_report_input(example_report())

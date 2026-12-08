@@ -1,10 +1,11 @@
 test_that("main-test examples support domains, global mathematics and older items", {
   for (profile in c("v3_de_lesen_zuhoeren", "v3_ma_mg_mm")) {
-    config <- example_leistung_input(profile)$config
+    config <- example_report(profile)$config
     data <- example_main_test_data(config)
+    expect_s3_class(data, "data.frame")
     expect_true(validate_main_test_data(data, config))
     expect_identical(example_main_test_data(config), data)
-    expect_true(any(!data$items$item_id %in% example_design_data(config)$items$item_id))
+    expect_true(any(!data$item_id %in% example_design_data(config)$items$item_id))
     result <- summarise_main_test_data(data, config)
     expect_true(result$source_overlap)
     expect_gt(sum(result$waves$n_items), result$totals$n_items)
@@ -24,60 +25,79 @@ test_that("main-test examples support domains, global mathematics and older item
 })
 
 test_that("summary ordering is independent of input row order", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   data <- example_main_test_data(config)
   expected <- summarise_main_test_data(data, config)
-  shuffled <- lapply(data, function(table) table[rev(seq_len(nrow(table))), , drop = FALSE])
+  shuffled <- data[rev(seq_len(nrow(data))), , drop = FALSE]
   expect_identical(summarise_main_test_data(shuffled, config), expected)
-  shuffled <- lapply(shuffled, function(table) table[, rev(names(table)), drop = FALSE])
+  shuffled <- shuffled[, rev(names(shuffled)), drop = FALSE]
   expect_identical(summarise_main_test_data(shuffled, config), expected)
-  data$modules$position <- data$modules$position * 3L
-  data$module_items$task_position <- data$module_items$task_position * 2L
-  data$module_items$item_position <- data$module_items$item_position * 4L
-  data$modules$duration_minutes[1L] <- 0
+  data$module_position <- data$module_position * 3L
+  data$task_position <- data$task_position * 2L
+  data$item_position <- data$item_position * 4L
+  data$duration_minutes[data$module_id == data$module_id[1L]] <- 0
   expect_true(validate_main_test_data(data, config))
   expect_equal(summarise_main_test_data(data, config)$totals, expected$totals)
-  # The same source year may describe several explicitly distinct waves.
-  data$waves$pilot_year <- config$report$main_year
-  expect_true(validate_main_test_data(data, config))
 })
 
-test_that("a wave need not equal the separately described pilot year", {
-  config <- example_leistung_input(pilot_year = 2024L, main_year = 2027L)$config
+test_that("optional pilot years support single, multiple or unknown years per item", {
+  config <- example_report(pilot_year = 2024L, main_year = 2027L)$config
   data <- example_main_test_data(config)
-  data$waves$pilot_year[1] <- 2026L
-  expect_true(validate_main_test_data(data, config))
-  data$waves$pilot_year[1] <- 2028L
-  expect_error(validate_main_test_data(data, config), "nach main_year")
-  for (value in list(NA_real_, Inf, -1, 0, 2026.5)) {
-    data$waves$pilot_year[1] <- value
-    expect_error(validate_main_test_data(data, config), "pilot_year.*positive ganze")
+  data$pilot_year <- NULL
+  no_years <- summarise_main_test_data(data, config)
+  expect_equal(nrow(no_years$waves), 0L)
+  expect_false(no_years$source_overlap)
+
+  first_item <- data$item_id == data$item_id[1L]
+  data$pilot_year <- ifelse(first_item, 2026L, NA_integer_)
+  one_year <- summarise_main_test_data(data, config)
+  expect_identical(one_year$waves$pilot_year, 2026L)
+  expect_identical(one_year$waves$n_items, 1L)
+  expect_false(one_year$source_overlap)
+
+  data$pilot_year <- lapply(data$pilot_year, function(year) {
+    if (is.na(year)) integer() else c(2026L, 2024L)
+  })
+  rows <- which(first_item)
+  data$pilot_year[[rows[1L]]] <- rev(data$pilot_year[[rows[1L]]])
+  two_years <- summarise_main_test_data(data, config)
+  expect_identical(two_years$waves$pilot_year, c(2024L, 2026L))
+  expect_equal(two_years$waves$n_items, c(1L, 1L))
+  expect_true(two_years$source_overlap)
+
+  bad <- data
+  bad$pilot_year[[rows[1L]]] <- 2026L
+  expect_error(validate_main_test_data(bad, config), "dieselben Angaben zu pilot_year")
+  bad$pilot_year[[rows[1L]]] <- 2028L
+  expect_error(validate_main_test_data(bad, config), "nach main_year")
+  for (value in list(Inf, NaN, -1, 0, 2026.5, "2024", matrix(2024L))) {
+    bad$pilot_year[[rows[1L]]] <- value
+    expect_error(validate_main_test_data(bad, config), "pilot_year.*positive ganze")
   }
 })
 
 test_that("unused configured domains have zero counts and domain modules are permitted", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   data <- example_main_test_data(config)
   config$domains <- rbind(config$domains, data.frame(domain_id = "DO", label = "Orthografie", scale_id = "DO"))
-  data$modules$module_type <- "domain"
+  data$module_type <- "domain"
   result <- summarise_main_test_data(data, config)
   expect_equal(result$pool$n_items, c(4L, 4L, 0L))
   expect_equal(result$pool$n_tasks, c(2L, 2L, 0L))
-  data$item_waves <- data$item_waves[!duplicated(data$item_waves$item_id), ]
-  expect_false(summarise_main_test_data(data, config)$source_overlap)
   config$domains <- data.frame(domain_id = c("DO", "DS"), label = c("Orthografie", "Sprachgebrauch"),
                                scale_id = c("DO", "DS"))
   names(config$scales) <- c("DO", "DS")
-  expect_setequal(example_main_test_data(config)$items$domain_id, c("DO", "DS"))
+  expect_setequal(example_main_test_data(config)$domain_id, c("DO", "DS"))
 })
 
 test_that("supplied item levels retain zeros and count distinct selected items", {
   for (profile in c("v3_de_lesen_zuhoeren", "v3_ma_mg_mm")) {
-    config <- example_leistung_input(profile)$config
+    config <- example_report(profile)$config
     data <- example_main_test_data(config)
     result <- summarise_main_test_data(data, config)
-    expect_equal(sum(result$item_levels$selection$n_items), nrow(data$items))
-    expect_gt(sum(result$item_levels$modules$n_items), nrow(data$items))
+    n_items <- length(unique(data$item_id))
+    expect_equal(sum(result$item_levels$selection$n_items), n_items)
+    expect_gt(sum(result$item_levels$modules$n_items), n_items)
     for (scale_id in unique(config$domains$scale_id)) {
       selected <- result$item_levels$selection[result$item_levels$selection$scale_id == scale_id, ]
       expect_identical(selected$level_label, config$scales[[scale_id]]$level_labels)
@@ -88,20 +108,23 @@ test_that("supplied item levels retain zeros and count distinct selected items",
       expect_equal(sum(result$item_levels$modules$n_items[result$item_levels$modules$module_id == id]),
                      result$modules$n_items[result$modules$module_id == id])
     }
-    legacy <- data
-    legacy$item_levels <- NULL
-    expect_true(validate_main_test_data(legacy, config))
-    expect_null(summarise_main_test_data(legacy, config)$item_levels)
+    data$level_label <- NULL
+    expect_true(validate_main_test_data(data, config))
+    expect_null(summarise_main_test_data(data, config)$item_levels)
     result$item_levels <- NULL
-    expect_identical(summarise_main_test_data(legacy, config), result)
+    expect_identical(summarise_main_test_data(data, config), result)
   }
 })
 
 test_that("item-level summaries follow scale labels and filter mixed-domain modules", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   data <- example_main_test_data(config)
-  data$module_items <- rbind(data$module_items,
-    data.frame(module_id = "DH_BM", item_id = "DL_P01", task_position = 3L, item_position = 1L))
+  extra <- data[which(data$item_id == "DL_P01")[1L], , drop = FALSE]
+  target <- data[which(data$module_id == "DH_BM")[1L], , drop = FALSE]
+  module_fields <- c("module_id", "module_label", "module_type", "module_position", "duration_minutes")
+  extra[module_fields] <- target[module_fields]
+  extra$task_position <- 3L
+  data <- rbind(data, extra)
   config$scales$DL$level_labels <- c("IV", "III", "II", "Ib", "Ia")
   result <- summarise_main_test_data(data, config)$item_levels
   expect_identical(result$selection$level_label[result$selection$scale_id == "DL"],
@@ -115,124 +138,100 @@ test_that("item-level summaries follow scale labels and filter mixed-domain modu
   expect_identical(summarise_main_test_data(data, config)$item_levels, result)
 })
 
-test_that("supplied item levels require complete valid assignments on each scale", {
-  config <- example_leistung_input()$config
+test_that("supplied item levels require consistent valid assignments on each scale", {
+  config <- example_report()$config
   original <- example_main_test_data(config)
+  rows <- original$item_id == original$item_id[1L]
   bad <- original
-  bad$item_levels <- bad$item_levels[-1L, ]
-  expect_error(validate_main_test_data(bad, config), "item_levels.*Jede definierte ID")
-  bad <- original
-  bad$item_levels$item_id[1L] <- "unknown"
-  expect_error(validate_main_test_data(bad, config), "item_levels.*unbekannte IDs")
-  bad <- original
-  bad$item_levels <- rbind(bad$item_levels, bad$item_levels[1L, ])
-  expect_error(validate_main_test_data(bad, config), "item_levels.*Duplikate")
+  bad$level_label[1L] <- "II"
+  expect_error(validate_main_test_data(bad, config), "dieselbe level_label")
   for (value in list(NA_character_, "", " ", "invalid\nlabel", "unknown")) {
     bad <- original
-    bad$item_levels$level_label[1L] <- value
-    expect_error(validate_main_test_data(bad, config), "item_levels.*(Fehlwerte|unbekannte Stufen)")
-  }
-  for (value in list(data.frame(), original$item_levels[, "item_id", drop = FALSE],
-                    cbind(original$item_levels, extra = 1L), list(item_id = "x"))) {
-    bad <- original
-    bad$item_levels <- value
-    expect_error(validate_main_test_data(bad, config), "item_levels.*nichtleere Tabelle")
+    bad$level_label[rows] <- value
+    expect_error(validate_main_test_data(bad, config), "level_label.*(Fehlwerte|unbekannte Stufen)")
   }
   config$scales$DL$level_labels <- c("reading_low", "reading_high")
-  original$item_levels$level_label[grepl("^DL", original$item_levels$item_id)] <- "reading_low"
+  original$level_label[original$domain_id == "DL"] <- "reading_low"
   expect_true(validate_main_test_data(original, config))
-  original$item_levels$level_label[grepl("^DH", original$item_levels$item_id)][1L] <- "reading_low"
+  dh_item <- original$item_id[original$domain_id == "DH"][1L]
+  original$level_label[original$item_id == dh_item] <- "reading_low"
   expect_error(validate_main_test_data(original, config), "unbekannte Stufen fuer Skala DH")
   config$scales$DL$level_labels <- NULL
   expect_error(validate_main_test_data(original, config), "level_labels muss Stufenbezeichnungen")
 })
 
-test_that("main-test references and unique IDs reject inconsistent selections", {
-  config <- example_leistung_input()$config
+test_that("flat main-test rows reject duplicate links and inconsistent item and module details", {
+  config <- example_report()$config
   original <- example_main_test_data(config)
-  for (table in c("items", "modules", "waves")) {
+  expect_error(validate_main_test_data(rbind(original, original[1L, ]), config),
+               "doppelte Modul-Item-Zuordnungen")
+  bad <- original
+  bad$domain_id[1L] <- "unknown"
+  expect_error(validate_main_test_data(bad, config), "unbekannte IDs")
+  bad <- original
+  bad$task_id[1L] <- "another task"
+  expect_error(validate_main_test_data(bad, config), "je item_id dieselbe task_id")
+  for (field in c("module_label", "module_type", "module_position", "duration_minutes")) {
     bad <- original
-    bad[[table]] <- rbind(bad[[table]], bad[[table]][1L, ])
-    expect_error(validate_main_test_data(bad, config), "Duplikate")
-  }
-  for (table in c("module_items", "item_waves")) {
-    bad <- original
-    bad[[table]] <- rbind(bad[[table]], bad[[table]][1L, ])
-    expect_error(validate_main_test_data(bad, config), "doppelte.*Zuordnungen")
-  }
-  for (reference in list(c("items", "domain_id"), c("module_items", "module_id"),
-                         c("module_items", "item_id"), c("item_waves", "item_id"),
-                         c("item_waves", "wave_id"))) {
-    bad <- original
-    bad[[reference[1]]][[reference[2]]][1L] <- "unknown"
-    expect_error(validate_main_test_data(bad, config), "unbekannte IDs")
-  }
-  for (reference in list(c("module_items", "module_id"), c("module_items", "item_id"),
-                         c("item_waves", "item_id"), c("item_waves", "wave_id"))) {
-    bad <- original
-    table <- reference[1]
-    column <- reference[2]
-    bad[[table]] <- bad[[table]][bad[[table]][[column]] != bad[[table]][[column]][1L], ]
-    expect_error(validate_main_test_data(bad, config), "Jede definierte ID")
+    bad[[field]][1L] <- switch(field, module_label = "Another label",
+                                module_type = "domain", module_position = 99L, duration_minutes = 2)
+    expect_error(validate_main_test_data(bad, config), "je module_id dieselbe")
   }
 })
 
 test_that("task labels, domains and module positions preserve task identity", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   original <- example_main_test_data(config)
+  rows <- original$item_id == original$item_id[1L]
   bad <- original
-  bad$items$task_label[1] <- "Different task"
-  expect_error(validate_main_test_data(bad, config), "dieselbe task_label und domain_id")
+  bad$task_label[rows] <- "Different task"
+  expect_error(validate_main_test_data(bad, config), "je task_id dieselbe task_label und domain_id")
   bad <- original
-  bad$items$domain_id[1] <- "DH"
-  expect_error(validate_main_test_data(bad, config), "dieselbe task_label und domain_id")
+  bad$domain_id[rows] <- "DH"
+  expect_error(validate_main_test_data(bad, config), "je task_id dieselbe task_label und domain_id")
   bad <- original
-  bad$module_items$task_position[2] <- 3L
+  bad$task_position[2L] <- 3L
   expect_error(validate_main_test_data(bad, config), "genau eine task_position")
   bad <- original
-  bad$module_items$task_position[3] <- 1L
+  bad$task_position[3L] <- 1L
   expect_error(validate_main_test_data(bad, config), "doppelte Aufgabenpositionen")
   bad <- original
-  bad$module_items$item_position[2] <- 1L
+  bad$item_position[2L] <- 1L
   expect_error(validate_main_test_data(bad, config), "doppelte Itempositionen")
   bad <- original
-  bad$modules$position[2] <- 1L
-  expect_error(validate_main_test_data(bad, config), "doppelte Positionen")
+  bad$module_position[bad$module_position == 2L] <- 1L
+  expect_error(validate_main_test_data(bad, config), "doppelte Modulpositionen")
 })
 
 test_that("main-test schema rejects missing, malformed and unsupported input", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   original <- example_main_test_data(config)
-  expect_error(validate_main_test_data(original[-1], config), "main_test erwartet genau")
+  for (bad in list(original[-1L], cbind(original, extra = 1L),
+                   original[FALSE, ], list(module_items = original))) {
+    expect_error(validate_main_test_data(bad, config), "main_test braucht eine nichtleere Tabelle")
+  }
   bad <- original
-  bad$items$extra <- 1L
-  expect_error(validate_main_test_data(bad, config), "items muss.*genau")
-  bad <- original
-  bad$waves <- bad$waves[FALSE, ]
-  expect_error(validate_main_test_data(bad, config), "nichtleere Tabelle")
-  bad <- original
-  bad$modules$duration_minutes <- matrix(1, nrow(bad$modules), 2L)
+  bad$duration_minutes <- matrix(1, nrow(bad), 2L)
   expect_error(validate_main_test_data(bad, config), "eindimensionale Spalten")
   for (value in list(NA_real_, Inf, -1, 0, 0.5)) {
-    for (reference in list(c("modules", "position"), c("module_items", "task_position"),
-                           c("module_items", "item_position"))) {
+    for (field in c("module_position", "task_position", "item_position")) {
       bad <- original
-      bad[[reference[1]]][[reference[2]]][1] <- value
+      bad[[field]][1L] <- value
       expect_error(validate_main_test_data(bad, config), "positive ganze Zahlen")
     }
   }
   for (value in list(NA_real_, Inf, -1)) {
     bad <- original
-    bad$modules$duration_minutes[1] <- value
+    bad$duration_minutes[1L] <- value
     expect_error(validate_main_test_data(bad, config), "nichtnegative Minuten")
   }
   for (value in list(NA_character_, "", " ", "bad\nlabel")) {
     bad <- original
-    bad$modules$label[1] <- value
+    bad$module_label[1L] <- value
     expect_error(validate_main_test_data(bad, config), "Zeichenketten ohne Fehlwerte")
   }
   bad <- original
-  bad$modules$module_type[1] <- "inferred"
+  bad$module_type[1L] <- "inferred"
   expect_error(validate_main_test_data(bad, config), "module_type erlaubt nur")
   bad_config <- config
   bad_config$domains <- NULL

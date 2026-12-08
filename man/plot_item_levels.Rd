@@ -36,8 +36,8 @@ Draw item counts for a scale's complete main-test selection or compare its
 test modules in one grouped bar chart. Counts use the supplied assignments.
 }
 \details{
-Requires the optional \code{data$main_test$item_levels} table with one
-\code{item_id} and \code{level_label} per selected item. Assignments are supplied by
+Requires the optional \code{data$main_test$level_label} column with a
+consistent level assignment for each selected item. Assignments are supplied by
 the upstream analysis; the function does not infer them from person PVs,
 item difficulties or reporting-scale cuts. Counts include empty levels in
 the configured order. Reused items count once in the complete selection
@@ -51,7 +51,7 @@ reused consistently across these groups. Captions and notes belong to the
 surrounding report rather than the plot itself.
 }
 \examples{
-demo <- example_report(scope = "haupttest_struktur")
+demo <- example_report()
 plot_item_levels(demo, "DL")
 plot_item_levels(demo, "DL", by = "module")
 }

@@ -33,7 +33,7 @@ render_main_test_blocks <- function(source, config, main_test) {
 }
 
 test_that("main-test presentation retains overlap, partial tasks and supplied positions", {
-  tables <- main_test_tables(main_test_text_fixture(), example_leistung_input()$config)
+  tables <- main_test_tables(main_test_text_fixture(), example_report()$config)
   expect_equal(tables$pool$Items, c(2L, 1L))
   expect_equal(tables$modules$Items, c(2L, 2L))
   expect_equal(tables$waves$Items, c(1L, 3L))
@@ -51,12 +51,12 @@ test_that("main-test presentation retains overlap, partial tasks and supplied po
 test_that("module labels already naming their type do not repeat it", {
   fixture <- main_test_text_fixture()
   fixture$modules$label <- c("DL Basismodul", "DH Erg\u00e4nzungsmodul")
-  tables <- main_test_tables(fixture, example_leistung_input()$config)
+  tables <- main_test_tables(fixture, example_report()$config)
   expect_identical(tables$modules$Modul, fixture$modules$label)
 })
 
 test_that("main-test Quarto blocks render separate captions and escape user labels", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   sources <- system.file("quarto", "texts",
                           c("haupttest_auswahl.qmd", "haupttest_module.qmd"),
                           package = "eatTechReport")
@@ -86,7 +86,7 @@ test_that("main-test Quarto blocks render separate captions and escape user labe
 })
 
 test_that("task captions use configured domains and retain the mathematics base-module title", {
-  input <- example_report("v3_ma_mg_ms", scope = "haupttest_struktur")
+  input <- example_report("v3_ma_mg_ms")
   config <- input$config
   main_test <- summarise_report_input(input)$main_test
   parts <- main_test_task_matrices(main_test, config = config)
@@ -120,7 +120,7 @@ test_that("the joint task matrix aligns positions rather than task identities", 
 })
 
 test_that("mathematics text keeps global scaling and distinguishes task from item origins", {
-  config <- example_leistung_input("v3_ma_mg_mm")$config
+  config <- example_report("v3_ma_mg_mm")$config
   results <- list(main_test = main_test_text_fixture())
   results$main_test$pool$domain_id <- c("MG", "MM")
   results$main_test$pool$scale_id <- c("MO", "MO")
@@ -130,7 +130,12 @@ test_that("mathematics text keeps global scaling and distinguishes task from ite
   source <- sub("#\\| label: ", "#| label: ma_", source)
   rendered <- render_main_test_blocks(source, config, results$main_test)
   expect_match(rendered, "Mathematik insgesamt (MO)", fixed = TRUE)
-  expect_match(rendered, "Items sind jeweils einer Pilotierung zugeordnet", fixed = TRUE)
+  expect_match(rendered, "In der Pilotierung 2025 wurden davon", fixed = TRUE)
   expect_match(rendered, "Aufgaben k\u00f6nnen Items aus mehreren Pilotierungen", fixed = TRUE)
   expect_false(grepl("Einzelne Items wurden in mehreren", rendered, fixed = TRUE))
+  unpublished_years <- results$main_test
+  unpublished_years$waves <- unpublished_years$waves[FALSE, ]
+  source <- sub("#| label: ma_", "#| label: no_year_", source, fixed = TRUE)
+  rendered <- render_main_test_blocks(source, config, unpublished_years)
+  expect_false(grepl("In der Pilotierung|mehreren Pilotierungen", rendered))
 })

@@ -1,31 +1,22 @@
 #' Copy editable Quarto text blocks
 #'
-#' Copies the text blocks for the selected report scope into a working
+#' Copies the complete report's text blocks into a working
 #' directory. Edit these copies and pass the directory to [render_report()].
 #' The package installation itself is never edited.
 #'
 #' @param path Local directory for the editable text blocks.
 #' @param overwrite Whether existing blocks may be replaced. Defaults to FALSE.
-#' @param scope Report scope: `"pilotierung"` for design, sample and performance,
-#'   `"pilotierung_leistung"` for the performance section only, or
-#'   `"haupttest_struktur"` to also include main-test selection and modules.
-#'   `"bericht"` includes the final chapters and references as well.
-#' @details The scopes copy 3 (`pilotierung_leistung`), 8 (`pilotierung`),
-#'   10 (`haupttest_struktur`) or 15 (`bericht`) package blocks. Use the same
-#'   scope when copying blocks and constructing the report input. Optional
-#'   local chapters accepted by [render_report()] are not copied from the
-#'   package; they can be added to the working directory separately.
+#' @details Copies the 15 bundled text blocks. Add optional local chapters
+#'   accepted by [render_report()] to the working directory separately.
 #' @return Invisibly, the paths of the copied Quarto files.
 #' @export
 #' @examples
 #' texts <- tempfile("report-texts-")
 #' edit_report_texts(texts)
-edit_report_texts <- function(path, overwrite = FALSE,
-                              scope = c("pilotierung", "pilotierung_leistung", "haupttest_struktur", "bericht")) {
-  scope <- match.arg(scope)
+edit_report_texts <- function(path, overwrite = FALSE) {
   check_report_path(path, "path")
   check_report_flag(overwrite, "overwrite")
-  sources <- report_text_files(scope = scope)
+  sources <- report_text_files()
   targets <- file.path(path, basename(sources))
   if (!overwrite && any(file.exists(targets))) {
     stop("Textbausteine existieren bereits; zum Ersetzen overwrite = TRUE angeben.", call. = FALSE)
@@ -41,12 +32,11 @@ edit_report_texts <- function(path, overwrite = FALSE,
 
 #' Render a technical report with the corporate Word layout
 #'
-#' The renderer covers test design, sample composition and performance for the
-#' pilot-study scope, or the performance section alone. Scope `haupttest_struktur`
-#' also adds main-test selection and modules. Scope `bericht` includes item
-#' statistics, supplied transformations, interpretation and references through
-#' the end of the report. Inputs follow [example_report()] and are validated before
-#' rendering. Synthetic data and illustrative cuts are explicitly labelled.
+#' The report includes pilot design, sample composition and performance, as well
+#' as main-test selection, modules, item statistics, supplied transformations,
+#' interpretation and references. Inputs follow [example_report()] and are
+#' validated before rendering. Synthetic data and illustrative cuts are
+#' explicitly labelled.
 #'
 #' The package includes the corporate DOCX layout. Alternatively, supply a
 #' corporate DOTX or DOCX file. Its styles, page geometry, headers and footers
@@ -76,17 +66,15 @@ edit_report_texts <- function(path, overwrite = FALSE,
 #'   `config$report$authors` (names in display order) and
 #'   `config$report$affiliation` (shared affiliation, optionally multiple lines).
 #'   Earlier inputs without these fields receive visible placeholders.
-#' @param data Input tables including population and PV values. The extended
-#'   scopes also require design and sample information; `haupttest_struktur`
-#'   and `bericht` require `main_test`, and `bericht` additionally requires
-#'   `main_test_results`. See [validate_report_input()].
+#' @param data Report inputs `pvs`, `design`, `sample`, `main_test` and
+#'   `main_test_stats`, with optional `class_counts` and `item_responses`.
+#'   See [validate_report_input()].
 #' @param corporate_template Optional path to a corporate DOTX or DOCX template.
 #'   NULL uses the layout included with the package.
 #' @param text_dir Optional directory containing all editable Quarto blocks
-#'   created by [edit_report_texts()] for the same scope as `config$scope`.
-#'   For `pilotierung`, `haupttest_struktur` and `bericht`, optional local
-#'   blocks `grundlagen_kompetenzstufen.qmd`, `pilotierung_durchfuehrung.qmd`
-#'   and `pilotierung_auswertung.qmd` are also rendered and archived when present.
+#'   created by [edit_report_texts()]. Optional local blocks
+#'   `grundlagen_kompetenzstufen.qmd`, `pilotierung_durchfuehrung.qmd` and
+#'   `pilotierung_auswertung.qmd` are also rendered and archived when present.
 #'   NULL uses the package blocks.
 #' @param output_dir Private local directory for the report and its snapshot.
 #' @param overwrite Allow replacement of an earlier eatTechReport rendering in
@@ -134,7 +122,7 @@ render_report <- function(config, data,
   if (!tolower(tools::file_ext(corporate_template)) %in% c("dotx", "docx")) {
     stop("corporate_template muss auf eine DOTX- oder DOCX-Vorlage verweisen.", call. = FALSE)
   }
-  sources <- report_text_files(text_dir, scope = config$scope)
+  sources <- report_text_files(text_dir)
   if (!requireNamespace("knitr", quietly = TRUE) || !requireNamespace("rmarkdown", quietly = TRUE)) {
     stop("Die R-Ausfuehrung in Quarto benoetigt knitr und rmarkdown.", call. = FALSE)
   }
@@ -177,7 +165,8 @@ render_report <- function(config, data,
   write_report_manifest(list(status = "rendering"), archive_dir)
   on.exit({
     if (!complete && dir.exists(archive_dir)) {
-      write_report_manifest(list(status = "failed", scope = config$scope), archive_dir)
+      write_report_manifest(list(status = "failed", data_origin = config$report$data_origin),
+                            archive_dir)
       message("Renderlauf fehlgeschlagen; bisherige Ausgabe bleibt erhalten. Arbeitsdateien: ", output_dir)
     }
   }, add = TRUE)
@@ -240,10 +229,9 @@ render_report <- function(config, data,
   hashes <- tools::md5sum(copied_texts)
   names(hashes) <- basename(copied_texts)
   manifest <- list(
-    archive_schema = "0.1.0", status = if (fields_updated) "development_snapshot" else "fields_pending",
+    archive_schema = "0.2.0", status = if (fields_updated) "development_snapshot" else "fields_pending",
     created_utc = format(Sys.time(), tz = "UTC", usetz = TRUE),
-    scope = config$scope, data_origin = config$report$data_origin,
-    schema_version = config$schema_version,
+    data_origin = config$report$data_origin,
     package_version = as.character(utils::packageVersion("eatTechReport")),
     quarto_version = as.character(quarto::quarto_version()),
     template_file = basename(template_path), template_md5 = unname(tools::md5sum(template_path)),
@@ -335,31 +323,23 @@ check_report_flag <- function(value, label) {
   }
 }
 
-report_text_files <- function(text_dir = NULL,
-                              scope = c("pilotierung", "pilotierung_leistung", "haupttest_struktur", "bericht")) {
-  scope <- match.arg(scope)
-  expected <- c("grundlagen_ueberblick.qmd", "pilotierung_leistung.qmd", "leistung_methoden.qmd")
-  if (scope %in% c("pilotierung", "haupttest_struktur", "bericht")) expected <- c(expected, study_text_names())
-  if (scope %in% c("haupttest_struktur", "bericht")) {
-    expected <- c(expected, "haupttest_auswahl.qmd", "haupttest_module.qmd")
-  }
-  if (scope == "bericht") expected <- c(expected, report_completion_text_names())
+report_text_files <- function(text_dir = NULL) {
+  expected <- c("grundlagen_ueberblick.qmd", "pilotierung_leistung.qmd", "leistung_methoden.qmd",
+                study_text_names(), "haupttest_auswahl.qmd", "haupttest_module.qmd",
+                report_completion_text_names())
   if (is.null(text_dir)) text_dir <- system.file("quarto", "texts", package = "eatTechReport")
   check_report_path(text_dir, "text_dir")
   paths <- file.path(text_dir, expected)
   if (!all(file.exists(paths)) || any(dir.exists(paths))) {
     stop("text_dir muss alle Textbausteine enthalten: ", paste(expected, collapse = ", "), call. = FALSE)
   }
-  if (scope %in% c("pilotierung", "haupttest_struktur", "bericht")) {
-    optional <- file.path(text_dir, c("grundlagen_kompetenzstufen.qmd",
-                                      "pilotierung_durchfuehrung.qmd",
-                                      "pilotierung_auswertung.qmd"))
-    if (any(dir.exists(optional))) {
-      stop("Optionale Textbausteine muessen Dateien sein, keine Verzeichnisse.", call. = FALSE)
-    }
-    paths <- c(paths, optional[file.exists(optional)])
+  optional <- file.path(text_dir, c("grundlagen_kompetenzstufen.qmd",
+                                    "pilotierung_durchfuehrung.qmd",
+                                    "pilotierung_auswertung.qmd"))
+  if (any(dir.exists(optional))) {
+    stop("Optionale Textbausteine muessen Dateien sein, keine Verzeichnisse.", call. = FALSE)
   }
-  paths
+  c(paths, optional[file.exists(optional)])
 }
 
 study_text_names <- function() {

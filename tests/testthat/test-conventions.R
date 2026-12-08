@@ -3,15 +3,13 @@ conventions_fixture <- function() {
 }
 
 test_that("report inputs accept conventions without altering numerical results", {
-  for (scope in c("pilotierung_leistung", "pilotierung", "haupttest_struktur", "bericht")) {
-    input <- example_report(scope = scope, n_persons = 2, n_pv = 1)
-    before <- summarise_report_input(input)
-    input$config$conventions <- conventions_fixture()
-    expect_true(validate_report_input(input))
-    expect_identical(summarise_report_input(input), before)
-    input$config$conventions$item_selection$infit_max <- "1.15"
-    expect_error(validate_report_input(input), "endliche Zahl")
-  }
+  input <- example_report(n_persons = 2L, n_pv = 1L)
+  before <- summarise_report_input(input)
+  input$config$conventions <- conventions_fixture()
+  expect_true(validate_report_input(input))
+  expect_identical(summarise_report_input(input), before)
+  input$config$conventions$item_selection$infit_max <- "1.15"
+  expect_error(validate_report_input(input), "endliche Zahl")
 })
 
 test_that("conventions preserve explicit thresholds without requiring linking", {
