@@ -1,4 +1,4 @@
-# eatTechReport (development version)
+# eatTechReport 0.0.3
 
 * Use one input structure for complete reports. Remove `scope` and
   `schema_version` from `config`, and remove the `scope` arguments from
