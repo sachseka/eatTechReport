@@ -174,8 +174,49 @@ um Personen mit vollständig fehlenden PVs zu erkennen.
 
 ## `data$design`
 
-Für Testcenter-Daten kannst du direkt zum [Designimport](#design-aus-eatpreptba)
-springen. Der folgende Strukturbaum zeigt den Aufbau des erzeugten Objekts.
+### Design aus eatPrepTBA übernehmen {#design-aus-eatpreptba}
+
+Hole für Testcenter-Daten den Export mit
+`eatPrepTBA::get_design(workspace, units = NULL)`. Aus dem um Item- und
+Testplanangaben ergänzten Export erzeugt `design_from_eatpreptba()` die sechs
+Tabellen für `data$design`.
+Kennzeichne die Normierungsblöcke aus dem Testplan in `design$is_norming`.
+Im Beispiel ist `T03` die Testlet-ID des Normierungsblocks.
+
+```{r}
+#| eval: false
+# Ohne kind-Spalte gilt "block". Weitere Werte sind "instruction" und "pause".
+# Ohne eigene block_id ist die Testlet-ID zugleich die Block-ID.
+# Ohne module-Spalte gilt "none". Weitere Werte sind "base" und "supplement".
+design$is_norming <- design$testlet_id %in% c("T03")
+
+input$data$design <- design_from_eatpreptba(
+  design,
+  config = input$config,
+  pauses = NULL  # Standard, wenn keine Pausen zusätzlich einzufügen sind
+)
+```
+
+Für eine zusätzliche Pause von fünf Minuten nach Testlet 2 in `H01` kannst
+du `pauses = data.frame(booklet_id = "H01", after_testlet_no = 2L,
+duration_minutes = 5)` einsetzen. Wenn du eigene `block_id` vergibst,
+verwende für die Normierungskennzeichnung diese IDs aus deiner Blockliste
+und markiere den Block in allen Testversionen gleich.
+
+Der Export liefert Heft- und Testlet-IDs, Positionen, Labels und `unit_key`.
+Ergänze nur die Angaben, die in deinem Objekt fehlen. `item_id` lässt sich aus den
+Studio-Metadaten übernehmen, zum Beispiel mit `eatPrepTBA::add_item_id()` für
+einen Variablenexport. `task_id`, `domain_id` und `role` stammen aus der Itemliste.
+Aus dem Testplan kommen die geplanten Zeiten als `duration_minutes`,
+die Zuteilungsregel (`assignment_unit`, `assignment_description`) und bei
+einem modularisierten Design die Zuordnung in `module`.
+
+Liegen Itemliste und Testplan als eigene Tabellen vor, kannst du sie über
+`items`, `testlets` und `design_rules` übergeben. Aus `items$unit_key` leitet
+der Adapter dann auch die Unit-Item-Zuordnung ab.
+[Argumente der Design-Konvertierung](../reference/design_from_eatpreptba.html)
+
+### Design direkt in R anlegen {#design-direkt-in-r}
 
 ```{r}
 input$data$design <- list(
@@ -224,47 +265,6 @@ input$data$design <- list(
 - Verwende `assignment_unit = "person"`, wenn die Version innerhalb der Klasse
   einzelnen Personen zugeteilt wird. Halte in `assignment_description` die
   tatsächliche Regel fest, etwa eine abwechselnde oder zufällige Verteilung.
-
-### Design aus eatPrepTBA übernehmen {#design-aus-eatpreptba}
-
-`design_from_eatpreptba()` erzeugt die sechs Tabellen intern. Wenn die Item- und
-Testplanangaben bereits in `design` stehen, übergibst du dieses Objekt direkt.
-Kennzeichne die Normierungsblöcke aus dem Testplan in `design$is_norming`.
-Im Beispiel ist `T03` die Testlet-ID des Normierungsblocks.
-
-```{r}
-#| eval: false
-# Ohne kind-Spalte gilt "block". Weitere Werte sind "instruction" und "pause".
-# Ohne eigene block_id ist die Testlet-ID zugleich die Block-ID.
-# Ohne module-Spalte gilt "none". Weitere Werte sind "base" und "supplement".
-design$is_norming <- design$testlet_id %in% c("T03")
-
-input$data$design <- design_from_eatpreptba(
-  design,
-  config = input$config,
-  pauses = NULL  # Standard, wenn keine Pausen zusätzlich einzufügen sind
-)
-```
-
-Für eine zusätzliche Pause von fünf Minuten nach Testlet 2 in `H01` kannst
-du `pauses = data.frame(booklet_id = "H01", after_testlet_no = 2L,
-duration_minutes = 5)` einsetzen. Wenn du eigene `block_id` vergibst,
-verwende für die Normierungskennzeichnung diese IDs aus deiner Blockliste
-und markiere den Block in allen Testversionen gleich.
-
-Der unveränderte Export `eatPrepTBA::get_design(workspace, units = NULL)` liefert
-Heft- und Testlet-IDs, Positionen, Labels und `unit_key`. Ergänze nur die
-Angaben, die in deinem Objekt fehlen. `item_id` lässt sich aus den
-Studio-Metadaten übernehmen, zum Beispiel mit `eatPrepTBA::add_item_id()` für
-einen Variablenexport. `task_id`, `domain_id` und `role` stammen aus der Itemliste.
-Aus dem Testplan kommen die geplanten Zeiten als `duration_minutes`,
-die Zuteilungsregel (`assignment_unit`, `assignment_description`) und bei
-einem modularisierten Design die Zuordnung in `module`.
-
-Liegen Itemliste und Testplan als eigene Tabellen vor, kannst du sie über
-`items`, `testlets` und `design_rules` übergeben. Aus `items$unit_key` leitet
-der Adapter dann auch die Unit-Item-Zuordnung ab.
-[Argumente der Design-Konvertierung](../reference/design_from_eatpreptba.html)
 
 ## `data$sample`
 
