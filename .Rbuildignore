@@ -22,3 +22,4 @@
 ^.*[.]tar[.]gz$
 ^check$
 ^coverage[.]xml$
+^codecov[.]yml$
