@@ -14,6 +14,18 @@ der Pilotierung, Haupttest-Auswahl, Aufgabenmatrix und Stufengrafiken,
 Itemkennwerte, Umrechnungsformeln sowie Hinweise zur Auswertung und Rückmeldung.
 Die Corporate-Vorlage ist im Paket enthalten.
 
+## Installation
+
+Installiere die Entwicklungsversion aus dem
+[GitHub-Repository von eatTechReport](https://github.com/sachseka/eatTechReport).
+
+```r
+install.packages("remotes")  # einmalig
+remotes::install_github("sachseka/eatTechReport")
+```
+
+## Erste Schritte
+
 Die Vignette zeigt, wie du die mitgelieferten Berichtsobjekte für Deutsch und
 Mathematik mit eigenen Daten befüllst und als Word-Bericht ausgibst.
 [Realdaten anbinden](articles/realdaten.html)
