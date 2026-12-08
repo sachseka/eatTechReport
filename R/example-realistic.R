@@ -1,7 +1,6 @@
 # Larger, wholly synthetic inputs exercise the report at study-like scale.
 # These are layout/test fixtures, not a fitted assessment or copied study data.
-example_realistic_input <- function(input, scope, seed) {
-  if (identical(scope, "pilotierung_leistung")) return(input)
+example_realistic_input <- function(input, seed) {
   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
   if (had_seed) old_seed <- get(".Random.seed", envir = .GlobalEnv)
   on.exit({
@@ -11,20 +10,14 @@ example_realistic_input <- function(input, scope, seed) {
     }
   }, add = TRUE)
   set.seed(as.integer(seed))
-  input$config$scope <- scope
-  input$config$schema_version <- "0.3.0-draft"
   input$data$design <- example_realistic_design(input$config)
-  input$data$sample <- example_realistic_sample(input)
-  if (scope %in% c("haupttest_struktur", "bericht")) {
-    input$config$schema_version <- "0.4.0-draft"
-    input$data$main_test <- example_realistic_main_test(input$config, input$data$design)
-    statistics <- example_realistic_item_results(input)
-    input$data$main_test$item_levels <- statistics$levels
-  }
-  if (identical(scope, "bericht")) {
-    input$config$schema_version <- "0.5.0-draft"
-    input$data$main_test_results <- statistics$results
-  }
+  sample_data <- example_realistic_sample(input)
+  input$data[names(sample_data)] <- sample_data
+  input$data$main_test <- example_realistic_main_test(input$config, input$data$design)
+  statistics <- example_realistic_item_results(input)
+  input$data$main_test$task_items$level_label <- statistics$levels$level_label[
+    match(input$data$main_test$task_items$item_id, statistics$levels$item_id)]
+  input$data$main_test_stats <- statistics$stats
   validate_report_input(input)
   input
 }
@@ -116,6 +109,7 @@ example_realistic_design <- function(config) {
 # Counts therefore reflect matrix sampling rather than the whole population.
 example_realistic_exposures <- function(input) {
   design <- input$data$design
+  population <- analysis_population_from_pvs(input$data$pvs)
   counts <- stats::setNames(integer(nrow(design$items)), design$items$item_id)
   for (id in design$design_rules$design_id) {
     booklets <- design$booklets$booklet_id[design$booklets$design_id == id]
@@ -123,7 +117,7 @@ example_realistic_exposures <- function(input) {
     item_ids <- design$block_items$item_id[design$block_items$block_id %in% block_ids]
     domains <- unique(design$items$domain_id[design$items$item_id %in% item_ids])
     scales <- input$config$domains$scale_id[input$config$domains$domain_id %in% domains]
-    ids <- unique(input$data$population$person_id[input$data$population$scale_id %in% scales])
+    ids <- unique(population$person_id[population$scale_id %in% scales])
     # Cyclic allocation is deliberate: it is reproducible and well balanced
     # even when a small n_persons is explicitly requested for a larger design.
     assigned <- rep(booklets, length.out = length(ids))
@@ -137,62 +131,59 @@ example_realistic_exposures <- function(input) {
 }
 
 example_realistic_sample <- function(input) {
-  analysis_ids <- unique(input$data$population$person_id)
+  analysis_ids <- unique(input$data$pvs$person_id)
   extra_ids <- sprintf("demo_participation_only_%03d", seq_len(max(1L, ceiling(length(analysis_ids) * .01))))
   ids <- c(analysis_ids, extra_ids)
   n_classes <- ceiling(length(ids) / 22L)
   n_requested <- n_classes + max(1L, ceiling(n_classes * .06))
   n_states <- min(7L, n_classes)
-  states <- data.frame(state_id = sprintf("demo_state_%02d", seq_len(n_states)),
-    label = paste("Beispielland", LETTERS[seq_len(n_states)]))
-  classes <- data.frame(class_id = sprintf("demo_class_%03d", seq_len(n_requested)),
-    state_id = rep(states$state_id, length.out = n_requested),
-    requested = TRUE, participated = seq_len(n_requested) <= n_classes)
-  persons <- data.frame(person_id = ids,
-    class_id = rep(classes$class_id[classes$participated], each = 22L, length.out = length(ids)))
-  persons$participation_status <- "usable"
-  registrations <- data.frame(person_id = c("demo_only_missing", "demo_technical_failure"),
-    class_id = persons$class_id[1L], participation_status = c("only_missing", "technical_failure"))
-  persons <- rbind(persons, registrations)
-  condition_exclusions <- data.frame(person_id = extra_ids,
-    reason = rep(c("unzureichende Deutschkenntnisse", "zieldifferenter Unterricht",
-                   "Anwesenheit einer Schulbegleitung"), length.out = length(extra_ids)))
+  states <- paste("Beispielland", LETTERS[seq_len(n_states)])
+  requested_states <- rep(seq_len(n_states), length.out = n_requested)
+  class_counts <- data.frame(land = states,
+    n_requested_classes = tabulate(requested_states, nbins = n_states),
+    n_participating_classes = tabulate(requested_states[seq_len(n_classes)], nbins = n_states))
+  class_number <- c(rep(seq_len(n_classes), each = 22L, length.out = length(ids)), 1L, 1L)
+  persons <- data.frame(
+    person_id = c(ids, "demo_only_missing", "demo_technical_failure"),
+    land = states[requested_states[class_number]],
+    class_id = sprintf("demo_class_%03d", class_number),
+    participation_status = c(rep("usable", length(ids)), "only_missing", "technical_failure"))
   exposed <- example_realistic_exposures(input)
   response_counts <- data.frame(item_id = input$data$design$items$item_id,
     n_valid = stats::rbinom(length(exposed), size = exposed,
                             prob = stats::runif(length(exposed), .92, .995)))
-  values <- function(x) data.frame(person_id = ids, value = x)
-  category <- function(label, categories, probabilities) list(label = label,
-    categories = categories, values = values(sample(c(categories, NA_character_),
-      length(ids), replace = TRUE, prob = probabilities)))
+  category <- function(categories, probabilities) {
+    values <- sample(c(categories, NA_character_), length(ids), replace = TRUE,
+                     prob = probabilities)
+    factor(c(values, NA_character_, NA_character_), levels = categories)
+  }
   ages <- pmax(7.5, stats::rnorm(length(ids), 9.2, .55))
   ages[stats::runif(length(ids)) < .025] <- NA_real_
-  result <- list(states = states, classes = classes, persons = persons, response_counts = response_counts,
-    condition_exclusions = condition_exclusions,
-    response_definition = paste("Nvalid umfasst die bewertbaren Antworten der Auswertungspopulation.",
+  persons$age <- c(ages, NA_real_, NA_real_)
+  persons$gender <- as.character(category(c("m\u00e4nnlich", "weiblich", "divers"),
+                                          c(.489, .489, .004, .018)))
+  persons$family_language <- category(c("immer Deutsch", "Deutsch und eine andere Sprache",
+    "meistens eine andere Sprache"), c(.64, .24, .10, .02))
+  persons$altered_conditions <- category(c("ja", "nein"), c(.065, .915, .02))
+  excluded <- match(extra_ids, persons$person_id)
+  persons$altered_conditions[excluded] <- "ja"
+  persons$altered_conditions_reason <- NA_character_
+  persons$altered_conditions_reason[excluded] <- rep(c("unzureichende Deutschkenntnisse",
+    "zieldifferenter Unterricht", "Anwesenheit einer Schulbegleitung"), length.out = length(excluded))
+  list(sample = persons, class_counts = class_counts,
+    item_responses = list(counts = response_counts,
+      definition = paste("Nvalid umfasst die bewertbaren Antworten der Auswertungspopulation.",
       "Die synthetische Zuweisung der Testversionen begrenzt die vorgelegten Items; nicht vorgelegte",
-      "Items und nicht bewertbare Antworten werden nicht gez\u00e4hlt."),
-    characteristics = list(age = list(label = "Alter (Jahre)", values = values(ages)),
-      gender = category("Geschlecht", c("m\u00e4nnlich", "weiblich", "divers"), c(.489, .489, .004, .018)),
-      family_language = category("Familiensprache", c("immer Deutsch",
-        "Deutsch und eine andere Sprache", "meistens eine andere Sprache"), c(.64, .24, .10, .02)),
-      changed_conditions = category("Ver\u00e4nderte Testbedingungen", c("ja", "nein"), c(.065, .915, .02))))
-  conditions <- result$characteristics$changed_conditions$values
-  conditions$value[conditions$person_id %in% extra_ids] <- "ja"
-  result$characteristics$changed_conditions$values <- conditions
-  result
+      "Items und nicht bewertbare Antworten werden nicht gez\u00e4hlt.")))
 }
 
 example_realistic_main_test <- function(config, design) {
-  modules <- links <- list()
+  modules <- list()
   add_module <- function(id, label, type, minutes, task_ids) {
-    selected <- design$items[design$items$task_id %in% task_ids, , drop = FALSE]
-    selected <- selected[order(match(selected$task_id, task_ids), selected$item_id), , drop = FALSE]
-    modules[[length(modules) + 1L]] <<- data.frame(module_id = id, label = label,
-      module_type = type, position = length(modules) + 1L, duration_minutes = minutes)
-    links[[length(links) + 1L]] <<- data.frame(module_id = id, item_id = selected$item_id,
-      task_position = match(selected$task_id, task_ids),
-      item_position = as.integer(stats::ave(seq_len(nrow(selected)), selected$task_id, FUN = seq_along)))
+    modules[[length(modules) + 1L]] <<- data.frame(
+      module_id = id, module_label = label, module_type = type,
+      module_position = length(modules) + 1L, duration_minutes = minutes,
+      task_id = task_ids, task_position = seq_along(task_ids))
   }
   if (identical(config$report$subject, "de")) {
     for (i in seq_len(nrow(config$domains))) {
@@ -218,9 +209,11 @@ example_realistic_main_test <- function(config, design) {
                    c(tasks[[3]], tasks[[2]][1:4]))
     }
   }
-  links <- do.call(rbind, links)
-  selected <- design$items[design$items$item_id %in% links$item_id,
+  module_tasks <- do.call(rbind, modules)
+  selected <- design$items[design$items$task_id %in% module_tasks$task_id,
                             c("item_id", "task_id", "domain_id"), drop = FALSE]
+  selected$item_position <- as.integer(stats::ave(seq_len(nrow(selected)), selected$task_id,
+    FUN = function(rows) rank(selected$item_id[rows], ties.method = "first")))
   selected$task_label <- paste("Aufgabe", selected$domain_id,
     sprintf("%02d", vapply(selected$task_id, function(id) {
       domain <- selected$domain_id[match(id, selected$task_id)]
@@ -231,21 +224,22 @@ example_realistic_main_test <- function(config, design) {
   old_tasks <- vapply(config$domains$domain_id, function(id)
     utils::tail(unique(selected$task_id[selected$domain_id == id]), 1L), character(1))
   older <- selected$task_id %in% old_tasks
-  old_ids <- selected$item_id[older]
+  membership <- match(module_tasks$task_id, selected$task_id)
   selected$item_id[older] <- paste0(selected$item_id[older], "_previous")
   selected$task_id[older] <- paste0(selected$task_id[older], "_previous")
-  replacement <- match(links$item_id, old_ids)
-  links$item_id[!is.na(replacement)] <- selected$item_id[older][replacement[!is.na(replacement)]]
-  waves <- data.frame(wave_id = c("demo_previous", "demo_current"),
-    pilot_year = c(max(1L, config$report$pilot_year - 2L), config$report$pilot_year),
-    label = c("Fr\u00fchere Pilotierungswelle", "Aktuelle Pilotierungswelle"))
-  item_waves <- data.frame(item_id = selected$item_id,
-    wave_id = ifelse(older, "demo_previous", "demo_current"))
-  item_waves <- rbind(item_waves, data.frame(item_id = selected$item_id[which(!older)[1L]],
-    wave_id = "demo_previous"))
-  result <- list(items = selected[, c("item_id", "task_id", "task_label", "domain_id")],
-    modules = do.call(rbind, modules), module_items = links, waves = waves, item_waves = item_waves)
-  result <- lapply(result, function(x) { rownames(x) <- NULL; x })
+  current_year <- config$report$pilot_year
+  earlier_year <- max(1L, current_year - 2L)
+  pilot_years <- as.list(ifelse(older, earlier_year, current_year))
+  pilot_years[[which(!older)[1L]]] <- unique(c(earlier_year, current_year))
+  module_tasks$task_id <- selected$task_id[membership]
+  module_tasks$task_label <- selected$task_label[membership]
+  module_tasks$domain_id <- selected$domain_id[membership]
+  # Item order keeps the assignment of simulated statistics reproducible.
+  # Explicit module and task positions determine the order in the report.
+  task_items <- selected[c("task_id", "item_id", "item_position")]
+  task_items$pilot_year <- pilot_years
+  rownames(task_items) <- NULL
+  result <- list(module_tasks = module_tasks, task_items = task_items)
   validate_main_test_data(result, config)
   result
 }
@@ -253,13 +247,12 @@ example_realistic_main_test <- function(config, design) {
 example_realistic_item_results <- function(input) {
   config <- input$config
   main <- input$data$main_test
-  items <- main$items
+  items <- main_test_items(main)
   tasks <- unique(items$task_id)
   task_means <- stats::rnorm(length(tasks), -.45, .7)
   names(task_means) <- tasks
   for (task in tasks) {
-    ids <- items$item_id[items$task_id == task]
-    modules <- main$module_items$module_id[main$module_items$item_id %in% ids]
+    modules <- main$module_tasks$module_id[main$module_tasks$task_id == task]
     if (all(endsWith(modules, "_EM_B"))) task_means[task] <- stats::rnorm(1L, .65, .4)
     else if (all(endsWith(modules, "_EM"))) task_means[task] <- stats::rnorm(1L, -1.2, .4)
   }
@@ -279,10 +272,10 @@ example_realistic_item_results <- function(input) {
     levels[index] <- config$scales[[id]]$level_labels[
       findInterval(score[index], config$scales[[id]]$cuts) + 1L]
   }
-  result <- example_main_test_results(config, main)
+  result <- example_main_test_stats(config, main)
   result$item_statistics <- data.frame(item_id = items$item_id,
     p_correct = unname(p_correct), logit = unname(logits))
   result$definitions$p_correct <- paste("Synthetischer marginaler Anteil korrekter Antworten,",
     "berechnet aus simulierten F\u00e4higkeiten und Itemschwierigkeiten; keine empirische Modellsch\u00e4tzung.")
-  list(results = result, levels = data.frame(item_id = items$item_id, level_label = levels))
+  list(stats = result, levels = data.frame(item_id = items$item_id, level_label = levels))
 }

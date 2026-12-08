@@ -62,7 +62,7 @@ test_that("Word highlights preserve fixed prose, matrix styles, italics and read
 })
 
 test_that("figure captions mark supplied labels and years without marking fixed wording", {
-  input <- example_report("v3_ma_mg_mm", scope = "bericht")
+  input <- example_report("v3_ma_mg_mm")
   plan <- main_test_figure_plan(input$config, summarise_report_input(input)$main_test)
   expect_match(plan$modules[[1L]]$caption_markdown,
     'VERA-3-Basismoduls [2027]{custom-style="EatSimulatedValue"}', fixed = TRUE)
@@ -70,7 +70,7 @@ test_that("figure captions mark supplied labels and years without marking fixed 
   expect_match(plan$modules[[2L]]$note_markdown, "EatSimulatedValue", fixed = TRUE)
   input$config$report$data_origin <- "observed"
   real <- main_test_figure_plan(input$config, summarise_report_input(example_report(
-    "v3_ma_mg_mm", scope = "bericht"))$main_test)
+    "v3_ma_mg_mm"))$main_test)
   expect_false(any(grepl("EatSimulatedValue", vapply(real$modules, `[[`, "", "caption_markdown"))))
 })
 

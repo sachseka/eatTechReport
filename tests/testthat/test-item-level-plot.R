@@ -1,6 +1,6 @@
 test_that("selection graphics preserve upstream assignments and show empty stages", {
-  input <- example_report(scope = "haupttest_struktur")
-  input$data$main_test$item_levels$level_label <- "II"
+  input <- example_report()
+  input$data$main_test$task_items$level_label[] <- "II"
   plot <- plot_item_levels(input, "DL")
   expected <- summarise_report_input(input)$main_test$item_levels$selection
   expected <- expected[expected$scale_id == "DL", , drop = FALSE]
@@ -24,13 +24,13 @@ test_that("selection graphics preserve upstream assignments and show empty stage
 })
 
 test_that("module plots compare reused items in one panel and retain a shared scale", {
-  input <- example_report("v3_ma_mg_mm", scope = "haupttest_struktur")
+  input <- example_report("v3_ma_mg_mm")
   plot <- plot_item_levels(input, "MO", by = "module")
   counts <- attr(plot, "item_level_counts")
   modules <- summarise_report_input(input)$main_test$modules
   expect_identical(unique(counts$module_id), modules$module_id)
   expect_equal(as.numeric(tapply(counts$n_items, counts$module_id, sum)[modules$module_id]), modules$n_items)
-  expect_gt(sum(counts$n_items), nrow(input$data$main_test$items))
+  expect_gt(sum(counts$n_items), nrow(input$data$main_test$task_items))
   expect_no_warning(all_built <- ggplot2::ggplot_build(plot))
   expect_length(all_built$layout$panel_params, 1L)
   limits <- all_built$layout$panel_params[[1L]]$y.range
@@ -56,9 +56,11 @@ test_that("module plots compare reused items in one panel and retain a shared sc
 })
 
 test_that("legends use stable short display labels independently of free module names", {
-  input <- example_report("v3_ma_mg_mm", scope = "haupttest_struktur")
-  input$data$main_test$modules$label[1L] <-
+  input <- example_report("v3_ma_mg_mm")
+  module_tasks <- input$data$main_test$module_tasks
+  module_tasks$module_label[module_tasks$module_id == "MA_BM"] <-
     "Mathematik Basismodul mit einer bewusst langen vollstaendigen Modulbezeichnung"
+  input$data$main_test$module_tasks <- module_tasks
   plot <- plot_item_levels(input, "MO", by = "module")
   labels <- plot$scales$get_scales("fill")$labels
   expect_identical(unname(labels), c("MO-BM", "MG-EM-A", "MG-EM-B", "MM-EM-A", "MM-EM-B"))
@@ -66,23 +68,20 @@ test_that("legends use stable short display labels independently of free module 
 })
 
 test_that("larger module sets retain all counts and stay within the corporate palette", {
-  input <- example_report("v3_ma_mg_mm", scope = "haupttest_struktur")
-  main_test <- input$data$main_test
-  source_module <- main_test$modules[2L, ]
-  source_links <- main_test$module_items[
-    main_test$module_items$module_id == source_module$module_id, ]
+  input <- example_report("v3_ma_mg_mm")
+  module_tasks <- input$data$main_test$module_tasks
+  source_module <- "MG_EM"
+  source_rows <- module_tasks[module_tasks$module_id == source_module, , drop = FALSE]
+  first_extra_position <- max(module_tasks$module_position) + 1L
   for (i in seq_len(5L)) {
-    added <- source_module
+    added <- source_rows
     added$module_id <- paste0("extra_", i)
-    added$label <- paste("Weiteres Erg\u00e4nzungsmodul", i)
-    added$position <- nrow(main_test$modules) + 1L
-    main_test$modules <- rbind(main_test$modules, added)
-    links <- source_links
-    links$module_id <- added$module_id
-    main_test$module_items <- rbind(main_test$module_items, links)
+    added$module_label <- paste("Weiteres Erg\u00e4nzungsmodul", i)
+    added$module_position <- first_extra_position + i - 1L
+    module_tasks <- rbind(module_tasks, added)
   }
-  input$data$main_test <- main_test
-  ids <- c(source_module$module_id, "MG_EM_B", paste0("extra_", seq_len(5L)))
+  input$data$main_test$module_tasks <- module_tasks
+  ids <- c(source_module, "MG_EM_B", paste0("extra_", seq_len(5L)))
   plot <- plot_item_levels(input, "MO", by = "module", module_ids = ids)
   expect_no_warning(built <- ggplot2::ggplot_build(plot))
   expect_length(built$layout$panel_params, 1L)
@@ -93,7 +92,7 @@ test_that("larger module sets retain all counts and stay within the corporate pa
 })
 
 test_that("German scales reuse corporate colours and single-series plots omit legends", {
-  input <- example_report(scope = "haupttest_struktur")
+  input <- example_report()
   dl <- plot_item_levels(input, "DL", by = "module")
   dh <- plot_item_levels(input, "DH", by = "module")
   colours <- function(plot) {
@@ -111,7 +110,7 @@ test_that("German scales reuse corporate colours and single-series plots omit le
 })
 
 test_that("math base and supplement figures restart the same palette", {
-  input <- example_report("v3_ma_mg_mm", scope = "haupttest_struktur")
+  input <- example_report("v3_ma_mg_mm")
   base <- plot_item_levels(input, "MO", by = "module", module_ids = "MA_BM")
   mg <- plot_item_levels(input, "MO", by = "module", module_ids = c("MG_EM", "MG_EM_B"))
   mm <- plot_item_levels(input, "MO", by = "module", module_ids = c("MM_EM", "MM_EM_B"))
@@ -126,12 +125,14 @@ test_that("math base and supplement figures restart the same palette", {
 })
 
 test_that("module plots isolate scales even when a module contains several domains", {
-  input <- example_report(scope = "haupttest_struktur")
-  links <- input$data$main_test$module_items
-  extra <- links[links$module_id == "DH_BM", , drop = FALSE]
-  extra$module_id <- "DL_BM"
+  input <- example_report()
+  module_tasks <- input$data$main_test$module_tasks
+  extra <- module_tasks[module_tasks$module_id == "DH_BM", , drop = FALSE]
+  fields <- c("module_id", "module_label", "module_type", "module_position", "duration_minutes")
+  target <- match("DL_BM", module_tasks$module_id)
+  extra[fields] <- module_tasks[rep(target, nrow(extra)), fields, drop = FALSE]
   extra$task_position <- extra$task_position + 10L
-  input$data$main_test$module_items <- rbind(links, extra)
+  input$data$main_test$module_tasks <- rbind(module_tasks, extra)
   plot <- plot_item_levels(input, "DL", by = "module", module_ids = "DL_BM")
   expect_equal(sum(attr(plot, "item_level_counts")$n_items), 3)
   expect_identical(unique(attr(plot, "item_level_counts")$scale_id), "DL")
@@ -139,7 +140,7 @@ test_that("module plots isolate scales even when a module contains several domai
 })
 
 test_that("item graphics reject missing assignments and invalid selectors", {
-  input <- example_report(scope = "haupttest_struktur")
+  input <- example_report()
   for (font in list("", NA_character_, c("sans", "serif"), 11)) {
     expect_error(plot_item_levels(input, "DL", font_family = font), "font_family")
   }
@@ -150,13 +151,12 @@ test_that("item graphics reject missing assignments and invalid selectors", {
   for (ids in list(character(), c("DL_BM", "DL_BM"), NA_character_, 1, "unknown")) {
     expect_error(plot_item_levels(input, "DL", by = "module", module_ids = ids), "module_ids")
   }
-  input$data$main_test$item_levels <- NULL
-  expect_error(plot_item_levels(input, "DL"), "item_levels")
-  expect_error(plot_item_levels(example_report(), "DL"), "item_levels")
+  input$data$main_test$task_items$level_label <- NULL
+  expect_error(plot_item_levels(input, "DL"), "level_label")
 })
 
 test_that("counts do not depend on persons, cuts or PV values", {
-  input <- example_report(scope = "haupttest_struktur")
+  input <- example_report()
   before <- plot_item_levels(input, "DL")
   input$data$pvs$value <- input$data$pvs$value + 100
   input$config$scales$DL$cuts <- input$config$scales$DL$cuts + 70
@@ -165,7 +165,7 @@ test_that("counts do not depend on persons, cuts or PV values", {
 })
 
 test_that("the default plot font saves portably and small counts stay integer", {
-  input <- example_report(scope = "haupttest_struktur")
+  input <- example_report()
   plot <- plot_item_levels(input, "DL", by = "module")
   built <- ggplot2::ggplot_build(plot)
   expect_true(all(built$layout$panel_params[[1L]]$y$breaks %in% c(0, 1, 2)))

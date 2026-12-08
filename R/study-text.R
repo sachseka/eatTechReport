@@ -204,7 +204,7 @@ study_language_tables <- function(data, max_categories = NULL) {
 study_sample_table <- function(sample) {
   state <- sample$by_state
   total <- sample$totals
-  data.frame(
+  table <- data.frame(
     "Land" = c(state$label, "Gesamt"),
     "Klassen angefragt" = c(state$n_requested_classes, total$n_requested_classes),
     "Klassen Teilnahme" = c(state$n_participating_classes, total$n_participating_classes),
@@ -212,6 +212,8 @@ study_sample_table <- function(sample) {
     "Anteil an der Pilotierungsstichprobe (%)" = study_number(c(state$participant_percent, 100)),
     check.names = FALSE
   )
+  if (all(is.na(table[["Klassen angefragt"]]))) table[["Klassen angefragt"]] <- NULL
+  table
 }
 
 study_sample_note <- function(sample, config) {
@@ -261,6 +263,11 @@ study_characteristic_sentences <- function(sample, config) {
     percentage <- value(study_number(values$percent))
     no_answer <- values$category == "keine Angabe"
     substantive <- which(!no_answer)
+    if (!length(substantive)) {
+      topic <- switch(id, gender = "zum Geschlecht", family_language = "zur Familiensprache",
+                      changed_conditions = "zu ver\u00e4nderten Testbedingungen")
+      return(paste0("F\u00fcr ", percentage[no_answer], " % lagen keine Angaben ", topic, " vor."))
+    }
     binary_conditions <- id == "changed_conditions" &&
       setequal(values$category, c("ja", "nein", "keine Angabe"))
     if (id == "gender") {

@@ -3,15 +3,13 @@ conventions_fixture <- function() {
 }
 
 test_that("report inputs accept conventions without altering numerical results", {
-  for (scope in c("pilotierung_leistung", "pilotierung", "haupttest_struktur", "bericht")) {
-    input <- example_report(scope = scope, n_persons = 2, n_pv = 1)
-    before <- summarise_report_input(input)
-    input$config$conventions <- conventions_fixture()
-    expect_true(validate_report_input(input))
-    expect_identical(summarise_report_input(input), before)
-    input$config$conventions$item_selection$infit_max <- "1.15"
-    expect_error(validate_report_input(input), "endliche Zahl")
-  }
+  input <- example_report(n_persons = 2L, n_pv = 1L)
+  before <- summarise_report_input(input)
+  input$config$conventions <- conventions_fixture()
+  expect_true(validate_report_input(input))
+  expect_identical(summarise_report_input(input), before)
+  input$config$conventions$item_selection$infit_max <- "1.15"
+  expect_error(validate_report_input(input), "endliche Zahl")
 })
 
 test_that("conventions preserve explicit thresholds without requiring linking", {
@@ -38,6 +36,9 @@ test_that("conventions reject malformed blocks and ambiguous field names", {
   for (value in invalid) expect_error(validate_report_conventions(value), "config\\$conventions")
   bad <- valid
   bad$extra <- 1
+  expect_error(validate_report_conventions(bad), "Konventionen")
+  bad <- valid
+  bad$p_correct <- list(minimum = 0.05, maximum = 0.95)
   expect_error(validate_report_conventions(bad), "Konventionen")
   bad <- valid
   bad$item_selection <- bad$item_selection[-1L]
@@ -99,13 +100,4 @@ test_that("convention text distinguishes supplied values from missing placeholde
   expect_error(report_convention_value(config, "item_selection", "infit_max", "Ziel", 1.5), "digits")
   config$conventions$item_selection$infit_max <- NA_real_
   expect_error(report_convention_value(config, "item_selection", "infit_max", "Ziel"), "endliche Zahl")
-})
-
-test_that("a study-specific range of proportions correct is optional and bounded", {
-  inputs <- function(range) report_conventions(.25, .10, 1.10, 1.25, p_correct_range = range)
-  expect_null(inputs(NULL)$p_correct)
-  expect_identical(inputs(c(.05, .95))$p_correct, list(minimum = .05, maximum = .95))
-  for (bad in list(1, matrix(c(0, 1)), "0.95", c(0, NA), c(.95, .05), c(-.1, 1), c(0, 1.5))) {
-    expect_error(inputs(bad))
-  }
 })

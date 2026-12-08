@@ -14,9 +14,7 @@
 #'   threshold for dependent linking items. The threshold is inclusive.
 #' @param dependent_item_weight Optional multiplicative linking weight in
 #'   `(0, 1]`. Supply both linking arguments together, or neither.
-#' @param p_correct_range Optional pair of lower and upper proportions correct
-#'   used as a study-specific selection guideline, in ascending order in `[0, 1]`.
-#' @return A list containing `item_selection` and, when supplied, `linking` or `p_correct`.
+#' @return A list containing `item_selection` and, when supplied, `linking`.
 #'   Assign the result to `input$config$conventions`.
 #' @details Discrimination values must be finite numbers in `[-1, 1]`, with
 #'   `discrimination_min <= discrimination_target`. Infit limits must be
@@ -45,7 +43,7 @@
 report_conventions <- function(discrimination_target, discrimination_min,
                                infit_max, infit_exception_max,
                                residual_correlation_abs = NULL,
-                               dependent_item_weight = NULL, p_correct_range = NULL) {
+                               dependent_item_weight = NULL) {
   if (xor(is.null(residual_correlation_abs), is.null(dependent_item_weight))) {
     stop("Beide Linkingkonventionen gemeinsam angeben oder beide weglassen.",
          call. = FALSE)
@@ -62,13 +60,6 @@ report_conventions <- function(discrimination_target, discrimination_min,
       dependent_item_weight = dependent_item_weight
     )
   }
-  if (!is.null(p_correct_range)) {
-    if (!is.numeric(p_correct_range) || is.complex(p_correct_range) ||
-        !is.null(dim(p_correct_range)) || length(p_correct_range) != 2L) {
-      stop("p_correct_range braucht zwei numerische Grenzen.", call. = FALSE)
-    }
-    conventions$p_correct <- list(minimum = p_correct_range[[1L]], maximum = p_correct_range[[2L]])
-  }
   validate_report_conventions(conventions)
   conventions
 }
@@ -76,8 +67,7 @@ report_conventions <- function(discrimination_target, discrimination_min,
 report_convention_fields <- function() {
   list(item_selection = c("discrimination_target", "discrimination_min",
                           "infit_max", "infit_exception_max"),
-       linking = c("residual_correlation_abs", "dependent_item_weight"),
-       p_correct = c("minimum", "maximum"))
+       linking = c("residual_correlation_abs", "dependent_item_weight"))
 }
 
 validate_report_conventions <- function(conventions) {
@@ -91,7 +81,7 @@ validate_report_conventions <- function(conventions) {
     }
   }
   fields <- report_convention_fields()
-  optional <- if (is.list(conventions)) intersect(c("linking", "p_correct"), names(conventions)) else character()
+  optional <- intersect("linking", names(conventions))
   exact_list(conventions, c("item_selection", optional), "Konventionen")
   exact_list(conventions$item_selection, fields$item_selection, "item_selection")
   number <- function(value, label, lower, upper, open_lower = FALSE) {
@@ -122,13 +112,6 @@ validate_report_conventions <- function(conventions) {
            "linking$residual_correlation_abs", 0, 1)
     number(conventions$linking$dependent_item_weight,
            "linking$dependent_item_weight", 0, 1, TRUE)
-  }
-  if (!is.null(conventions$p_correct)) {
-    range <- conventions$p_correct
-    exact_list(range, fields$p_correct, "p_correct")
-    number(range$minimum, "p_correct$minimum", 0, 1)
-    number(range$maximum, "p_correct$maximum", 0, 1)
-    if (range$minimum > range$maximum) fail("Die Grenzen der L\u00f6sungsh\u00e4ufigkeit sind vertauscht.")
   }
   invisible(TRUE)
 }

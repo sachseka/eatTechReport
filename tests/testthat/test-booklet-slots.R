@@ -13,7 +13,7 @@ test_that("get_design unit and variable rows produce the same ordered report pos
   expect_identical(slots$position, 1:4)
   expect_identical(slots$block_id, c("DL1", "DL2", NA, "DL3"))
   expect_equal(slots$duration_minutes, c(11, 12, 5, 10))
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   design <- example_design_data(config)
   # Three-block version plus an explicit pause goes through the normal matrix path.
   block_ids <- design$blocks$block_id[1:3]

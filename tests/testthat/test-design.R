@@ -1,6 +1,6 @@
 test_that("synthetic designs cover configured domains without extra scales", {
   for (profile in c("v3_de_lesen_zuhoeren", "v3_ma_mg_mm")) {
-    config <- example_leistung_input(profile)$config
+    config <- example_report(profile)$config
     design <- example_design_data(config)
     expect_true(validate_design_data(design, config))
     expect_identical(example_design_data(config), design)
@@ -19,7 +19,7 @@ test_that("synthetic designs cover configured domains without extra scales", {
 })
 
 test_that("reused items and tasks are counted once in total inventories", {
-  config <- example_leistung_input("v3_ma_mg_mm")$config
+  config <- example_report("v3_ma_mg_mm")$config
   design <- example_design_data(config)
   summary <- summarise_design_data(design, config)
   expect_equal(summary$totals$n_items, 24L)
@@ -38,7 +38,7 @@ test_that("reused items and tasks are counted once in total inventories", {
 })
 
 test_that("pause and instruction times are excluded from test minutes", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   design <- example_design_data(config)
   result <- summarise_design_data(design, config)
   expect_equal(result$booklets$test_minutes, c(27, 21, 27, 21))
@@ -54,7 +54,7 @@ test_that("pause and instruction times are excluded from test minutes", {
 })
 
 test_that("the same block may recur without multiplying distinct booklet items", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   design <- example_design_data(config)
   original <- summarise_design_data(design, config)
   extra <- design$booklet_slots[design$booklet_slots$booklet_id == "DL_H1" &
@@ -70,7 +70,7 @@ test_that("the same block may recur without multiplying distinct booklet items",
 })
 
 test_that("design table keys and foreign keys protect inventory counts", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   original <- example_design_data(config)
   bad <- original
   bad$items <- rbind(bad$items, bad$items[1, ])
@@ -101,7 +101,7 @@ test_that("design table keys and foreign keys protect inventory counts", {
 })
 
 test_that("undefined values and unrepresented inventory entries are rejected", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   original <- example_design_data(config)
   for (value in list(NA_real_, Inf, -1, 0.5)) {
     bad <- original
@@ -141,7 +141,7 @@ test_that("undefined values and unrepresented inventory entries are rejected", {
 })
 
 test_that("German examples also support orthography and language usage", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   config$domains <- data.frame(domain_id = c("DO", "DS"),
                                label = c("Orthografie", "Sprachgebrauch"),
                                scale_id = c("DO", "DS"))
@@ -152,7 +152,7 @@ test_that("German examples also support orthography and language usage", {
 })
 
 test_that("matrix columns cannot multiply durations or expand identifiers", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   original <- example_design_data(config)
   bad <- original
   bad$booklet_slots$duration_minutes <- matrix(1, nrow(bad$booklet_slots), 2L)
@@ -163,7 +163,7 @@ test_that("matrix columns cannot multiply durations or expand identifiers", {
 })
 
 test_that("norming blocks require explicit logical metadata and old inputs remain valid", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   design <- example_design_data(config)
   expect_true(any(design$blocks$is_norming))
   result <- summarise_design_data(design, config)

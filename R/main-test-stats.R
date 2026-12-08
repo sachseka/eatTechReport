@@ -1,12 +1,12 @@
 # Final item statistics and explicitly supplied scale transformations. These
 # inputs do not determine item selection or infer competence levels from PVs.
-validate_main_test_results <- function(data, config, main_test) {
+validate_main_test_stats <- function(data, config, main_test) {
   validate_main_test_data(main_test, config)
   fail <- function(message) stop(message, call. = FALSE)
   fields <- c("item_statistics", "transformations", "definitions")
   if (!is.list(data) || is.data.frame(data) || is.null(names(data)) ||
       anyDuplicated(names(data)) || !setequal(names(data), fields)) {
-    fail("data$main_test_results erwartet genau: item_statistics, transformations, definitions.")
+    fail("data$main_test_stats erwartet genau: item_statistics, transformations, definitions.")
   }
   table_fields <- list(
     item_statistics = c("item_id", "p_correct", "logit"),
@@ -16,13 +16,13 @@ validate_main_test_results <- function(data, config, main_test) {
     table <- data[[name]]
     if (!is.data.frame(table) || !nrow(table) || anyDuplicated(names(table)) ||
         !setequal(names(table), table_fields[[name]])) {
-      fail(paste0("main_test_results$", name, " muss eine nichtleere Tabelle mit genau ",
+      fail(paste0("main_test_stats$", name, " muss eine nichtleere Tabelle mit genau ",
                   paste(table_fields[[name]], collapse = ", "), " sein."))
     }
     if (any(vapply(table, function(column) {
       !is.atomic(column) || !is.null(dim(column)) || length(column) != nrow(table)
     }, logical(1)))) {
-      fail(paste0("main_test_results$", name, " braucht eindimensionale Spalten mit einem Wert je Zeile."))
+      fail(paste0("main_test_stats$", name, " braucht eindimensionale Spalten mit einem Wert je Zeile."))
     }
   }
   strings <- function(value, label, unique = FALSE) {
@@ -41,60 +41,61 @@ validate_main_test_results <- function(data, config, main_test) {
   definition_fields <- c("p_correct", "logit", "population")
   if (!is.list(definitions) || is.data.frame(definitions) || is.null(names(definitions)) ||
       anyDuplicated(names(definitions)) || !setequal(names(definitions), definition_fields)) {
-    fail("main_test_results$definitions erwartet genau: p_correct, logit, population.")
+    fail("main_test_stats$definitions erwartet genau: p_correct, logit, population.")
   }
   for (name in definition_fields) {
     value <- definitions[[name]]
     if (length(value) != 1L || !is.null(dim(value))) {
-      fail(paste0("main_test_results$definitions$", name, " braucht genau einen Beschreibungstext."))
+      fail(paste0("main_test_stats$definitions$", name, " braucht genau einen Beschreibungstext."))
     }
-    strings(value, paste0("main_test_results$definitions$", name))
+    strings(value, paste0("main_test_stats$definitions$", name))
   }
+  items <- main_test_items(main_test)
   item_stats <- data$item_statistics
-  strings(item_stats$item_id, "main_test_results$item_statistics$item_id", unique = TRUE)
-  if (any(!item_stats$item_id %in% main_test$items$item_id)) {
-    fail("main_test_results$item_statistics$item_id enthaelt unbekannte IDs.")
+  strings(item_stats$item_id, "main_test_stats$item_statistics$item_id", unique = TRUE)
+  if (any(!item_stats$item_id %in% items$item_id)) {
+    fail("main_test_stats$item_statistics$item_id enthaelt unbekannte IDs.")
   }
-  if (!setequal(item_stats$item_id, main_test$items$item_id)) {
-    fail("main_test_results$item_statistics muss jedes ausgewaehlte Item genau einmal enthalten.")
+  if (!setequal(item_stats$item_id, items$item_id)) {
+    fail("main_test_stats$item_statistics muss jedes ausgewaehlte Item genau einmal enthalten.")
   }
-  numbers(item_stats$p_correct, "main_test_results$item_statistics$p_correct")
+  numbers(item_stats$p_correct, "main_test_stats$item_statistics$p_correct")
   if (any(item_stats$p_correct < 0 | item_stats$p_correct > 1)) {
-    fail("main_test_results$item_statistics$p_correct muss zwischen 0 und 1 liegen.")
+    fail("main_test_stats$item_statistics$p_correct muss zwischen 0 und 1 liegen.")
   }
-  numbers(item_stats$logit, "main_test_results$item_statistics$logit")
+  numbers(item_stats$logit, "main_test_stats$item_statistics$logit")
   transforms <- data$transformations
-  strings(transforms$scale_id, "main_test_results$transformations$scale_id")
-  strings(transforms$target, "main_test_results$transformations$target")
-  strings(transforms$source_label, "main_test_results$transformations$source_label")
-  item_scales <- config$domains$scale_id[match(main_test$items$domain_id, config$domains$domain_id)]
+  strings(transforms$scale_id, "main_test_stats$transformations$scale_id")
+  strings(transforms$target, "main_test_stats$transformations$target")
+  strings(transforms$source_label, "main_test_stats$transformations$source_label")
+  item_scales <- config$domains$scale_id[match(items$domain_id, config$domains$domain_id)]
   scale_ids <- unique(config$domains$scale_id[config$domains$scale_id %in% item_scales])
   if (any(!transforms$scale_id %in% scale_ids)) {
-    fail("main_test_results$transformations enthaelt unbekannte oder ungenutzte Skalen.")
+    fail("main_test_stats$transformations enthaelt unbekannte oder ungenutzte Skalen.")
   }
   if (any(!transforms$target %in% c("person", "item"))) {
-    fail("main_test_results$transformations$target erlaubt nur person und item.")
+    fail("main_test_stats$transformations$target erlaubt nur person und item.")
   }
   keys <- paste(transforms$scale_id, transforms$target, sep = "\r")
-  if (anyDuplicated(keys)) fail("main_test_results$transformations enthaelt doppelte Skala-Ziel-Zuordnungen.")
+  if (anyDuplicated(keys)) fail("main_test_stats$transformations enthaelt doppelte Skala-Ziel-Zuordnungen.")
   expected <- unlist(lapply(scale_ids, function(id) paste(id, c("person", "item"), sep = "\r")),
                      use.names = FALSE)
   if (!setequal(keys, expected)) {
-    fail("main_test_results$transformations braucht person und item fuer jede verwendete Skala.")
+    fail("main_test_stats$transformations braucht person und item fuer jede verwendete Skala.")
   }
-  numbers(transforms$intercept, "main_test_results$transformations$intercept")
-  numbers(transforms$slope, "main_test_results$transformations$slope")
-  if (any(transforms$slope <= 0)) fail("main_test_results$transformations$slope muss positiv sein.")
+  numbers(transforms$intercept, "main_test_stats$transformations$intercept")
+  numbers(transforms$slope, "main_test_stats$transformations$slope")
+  if (any(transforms$slope <= 0)) fail("main_test_stats$transformations$slope muss positiv sein.")
   item_transform <- match(paste(item_scales, "item", sep = "\r"), keys)
-  logits <- item_stats$logit[match(main_test$items$item_id, item_stats$item_id)]
+  logits <- item_stats$logit[match(items$item_id, item_stats$item_id)]
   scores <- transforms$intercept[item_transform] + transforms$slope[item_transform] * logits
   if (any(!is.finite(scores))) fail("Die gelieferte Itemtransformation erzeugt nichtendliche Berichtswerte.")
   invisible(TRUE)
 }
 
-summarise_main_test_results <- function(data, config, main_test) {
-  validate_main_test_results(data, config, main_test)
-  items <- main_test$items[, c("item_id", "task_id", "task_label", "domain_id"), drop = FALSE]
+summarise_main_test_stats <- function(data, config, main_test) {
+  validate_main_test_stats(data, config, main_test)
+  items <- main_test_items(main_test)
   items <- items[order(match(items$domain_id, config$domains$domain_id), items$task_id,
                        items$item_id, method = "radix"), , drop = FALSE]
   items$scale_id <- config$domains$scale_id[match(items$domain_id, config$domains$domain_id)]
@@ -102,17 +103,17 @@ summarise_main_test_results <- function(data, config, main_test) {
   items$p_correct <- data$item_statistics$p_correct[stats_index]
   items$logit <- data$item_statistics$logit[stats_index]
   scale_ids <- unique(config$domains$scale_id[config$domains$scale_id %in% items$scale_id])
-  transforms <- data$transformations[, c("scale_id", "target", "intercept", "slope", "source_label"), drop = FALSE]
+  transforms <- as.data.frame(data$transformations)[c("scale_id", "target", "intercept", "slope", "source_label")]
   transforms <- transforms[order(match(transforms$scale_id, scale_ids),
                                  match(transforms$target, c("person", "item"))), , drop = FALSE]
   item_transforms <- transforms[transforms$target == "item", , drop = FALSE]
   index <- match(items$scale_id, item_transforms$scale_id)
   items$report_score <- item_transforms$intercept[index] + item_transforms$slope[index] * items$logit
-  modules <- main_test$modules[order(main_test$modules$position), , drop = FALSE]
+  modules <- main_test_modules(main_test)
+  module_items <- main_test_module_items(main_test)
   rows <- list()
   for (i in seq_len(nrow(modules))) {
-    ids <- unique(main_test$module_items$item_id[
-      main_test$module_items$module_id == modules$module_id[i]])
+    ids <- module_items$item_id[module_items$module_id == modules$module_id[i]]
     selected <- items[items$item_id %in% ids, , drop = FALSE]
     for (scale_id in scale_ids) {
       values <- selected[selected$scale_id == scale_id, , drop = FALSE]
@@ -133,9 +134,10 @@ summarise_main_test_results <- function(data, config, main_test) {
   result
 }
 
-example_main_test_results <- function(config, main_test) {
+example_main_test_stats <- function(config, main_test) {
   validate_main_test_data(main_test, config)
-  items <- main_test$items[order(main_test$items$item_id, method = "radix"), , drop = FALSE]
+  items <- main_test_items(main_test)
+  items <- items[order(items$item_id, method = "radix"), , drop = FALSE]
   n <- nrow(items)
   # Deliberately illustrative statistics, independent of person PVs and cuts.
   logits <- seq(-1.4, 1.6, length.out = n)
@@ -162,6 +164,6 @@ example_main_test_results <- function(config, main_test) {
       population = "Synthetische Auswertungspopulation der Pilotierungsstudie; keine realen Itemkennwerte."
     ))
   rownames(result$transformations) <- NULL
-  validate_main_test_results(result, config, main_test)
+  validate_main_test_stats(result, config, main_test)
   result
 }

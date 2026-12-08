@@ -40,10 +40,17 @@ rejected. German coding text reports each scale separately, leaving
 missing rows open instead of repeating a pooled result. For mathematics,
 a supplied \code{MO} row takes precedence over the scalar reliability fields.
 
-Set \code{pilot_item_reliability = TRUE} when the supplied coding agreement
-and kappa describe all pilot items. A qualitative
-\code{reliability_description} column is then optional. Otherwise they describe items
-selected for the main test, as in previous reports.
+\code{reliability_item_set} identifies the items used to calculate the supplied
+agreement and kappa. Use \code{"pilot_without_anchors"} (default) for pilot items
+excluding anchors, \code{"all_pilot_items"} for all pilot items including anchors,
+or \code{"main_test_items"} for the items selected for the main test. Supply the
+results for the stated set. The package uses the field in report text.
+The \code{reliability_description} column is optional for either pilot set.
+Older inputs can explicitly set \code{pilot_item_reliability = TRUE} for
+\code{"all_pilot_items"} or \code{FALSE} for \code{"main_test_items"}. If both fields are
+supplied, they must describe the same item set.
+When reusing earlier coding summaries, state the item set used for those
+calculations explicitly.
 
 \code{testcenter_version}, \code{kodierbox_version}, \code{eatpreptba_version}, \code{r_version} and
 \code{tam_version} contain the software versions used. Their corresponding

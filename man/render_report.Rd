@@ -20,19 +20,17 @@ render_report(
 \code{config$report$affiliation} (shared affiliation, optionally multiple lines).
 Earlier inputs without these fields receive visible placeholders.}
 
-\item{data}{Input tables including population and PV values. The extended
-scopes also require design and sample information; \code{haupttest_struktur}
-and \code{bericht} require \code{main_test}, and \code{bericht} additionally requires
-\code{main_test_results}. See \code{\link[=validate_report_input]{validate_report_input()}}.}
+\item{data}{Report inputs \code{pvs}, \code{design}, \code{sample}, \code{main_test} and
+\code{main_test_stats}, with optional \code{class_counts} and \code{item_responses}.
+See \code{\link[=validate_report_input]{validate_report_input()}}.}
 
 \item{corporate_template}{Optional path to a corporate DOTX or DOCX template.
 NULL uses the layout included with the package.}
 
 \item{text_dir}{Optional directory containing all editable Quarto blocks
-created by \code{\link[=edit_report_texts]{edit_report_texts()}} for the same scope as \code{config$scope}.
-For \code{pilotierung}, \code{haupttest_struktur} and \code{bericht}, optional local
-blocks \code{grundlagen_kompetenzstufen.qmd}, \code{pilotierung_durchfuehrung.qmd}
-and \code{pilotierung_auswertung.qmd} are also rendered and archived when present.
+created by \code{\link[=edit_report_texts]{edit_report_texts()}}. Optional local blocks
+\code{grundlagen_kompetenzstufen.qmd}, \code{pilotierung_durchfuehrung.qmd} and
+\code{pilotierung_auswertung.qmd} are also rendered and archived when present.
 NULL uses the package blocks.}
 
 \item{output_dir}{Private local directory for the report and its snapshot.}
@@ -56,12 +54,11 @@ A list of class \code{eat_report} with \code{path}, \code{archive_dir}, \code{ma
 summaries have the structure returned by \code{\link[=summarise_report_input]{summarise_report_input()}}.
 }
 \description{
-The renderer covers test design, sample composition and performance for the
-pilot-study scope, or the performance section alone. Scope \code{haupttest_struktur}
-also adds main-test selection and modules. Scope \code{bericht} includes item
-statistics, supplied transformations, interpretation and references through
-the end of the report. Inputs follow \code{\link[=example_report]{example_report()}} and are validated before
-rendering. Synthetic data and illustrative cuts are explicitly labelled.
+The report includes pilot design, sample composition and performance, as well
+as main-test selection, modules, item statistics, supplied transformations,
+interpretation and references. Inputs follow \code{\link[=example_report]{example_report()}} and are
+validated before rendering. Synthetic data and illustrative cuts are
+explicitly labelled.
 }
 \details{
 The package includes the corporate DOCX layout. Alternatively, supply a

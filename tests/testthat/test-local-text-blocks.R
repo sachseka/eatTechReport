@@ -7,10 +7,9 @@ test_that("only named optional chapter blocks are selected and archived as sourc
   writeLines("Unrelated private content.", file.path(directory, "private-notes.qmd"))
   writeLines("Unrelated private data.", file.path(directory, "participants.csv"))
 
-  selected <- basename(report_text_files(directory, "pilotierung"))
+  selected <- basename(report_text_files(directory))
   expect_true(all(optional %in% selected))
   expect_false(any(c("private-notes.qmd", "participants.csv") %in% selected))
-  expect_false(any(optional %in% basename(report_text_files(directory, "pilotierung_leistung"))))
 })
 
 test_that("an optional chapter directory fails before rendering", {

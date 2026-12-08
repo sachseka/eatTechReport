@@ -1,6 +1,6 @@
 test_that("reference mean and SD reproduce the supplied person transformation", {
-  input <- example_report(scope = "bericht")
-  results <- summarise_report_input(input)$main_test_results
+  input <- example_report()
+  results <- summarise_report_input(input)$main_test_stats
   person <- results$transformations$target == "person"
   results$transformations$intercept[person] <- c(493.2, 602.5)
   results$transformations$slope[person] <- c(91.3, 77.1)
@@ -20,7 +20,7 @@ test_that("reference mean and SD reproduce the supplied person transformation", 
 })
 
 test_that("table value marking preserves escaping and static headers", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   data <- data.frame("Gruppe" = "A | [B]", "Anteil" = "12,3", check.names = FALSE)
   source <- data
   synthetic <- study_table_markdown(data, config = config)
@@ -43,7 +43,7 @@ test_that("table value marking preserves escaping and static headers", {
 })
 
 test_that("response values are marked separately from the fixed sentence", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   rows <- data.frame(domain_id = "DL", role = "pilot", n_items = 4L,
                       min = 0L, median = 1.5, max = 4L)
   sentence <- study_response_sentences(rows, config)
@@ -53,8 +53,8 @@ test_that("response values are marked separately from the fixed sentence", {
 })
 
 test_that("reference tables preserve fixed math stubs and safely mark supplied values", {
-  input <- example_report(scope = "bericht")
-  results <- summarise_report_input(input)$main_test_results
+  input <- example_report()
+  results <- summarise_report_input(input)$main_test_stats
   config <- input$config
   config$scales$DL$label <- "Lesen | [Entwurf]"
   before <- results

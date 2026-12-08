@@ -4,36 +4,24 @@
 \alias{edit_report_texts}
 \title{Copy editable Quarto text blocks}
 \usage{
-edit_report_texts(
-  path,
-  overwrite = FALSE,
-  scope = c("pilotierung", "pilotierung_leistung", "haupttest_struktur", "bericht")
-)
+edit_report_texts(path, overwrite = FALSE)
 }
 \arguments{
 \item{path}{Local directory for the editable text blocks.}
 
 \item{overwrite}{Whether existing blocks may be replaced. Defaults to FALSE.}
-
-\item{scope}{Report scope: \code{"pilotierung"} for design, sample and performance,
-\code{"pilotierung_leistung"} for the performance section only, or
-\code{"haupttest_struktur"} to also include main-test selection and modules.
-\code{"bericht"} includes the final chapters and references as well.}
 }
 \value{
 Invisibly, the paths of the copied Quarto files.
 }
 \description{
-Copies the text blocks for the selected report scope into a working
+Copies the complete report's text blocks into a working
 directory. Edit these copies and pass the directory to \code{\link[=render_report]{render_report()}}.
 The package installation itself is never edited.
 }
 \details{
-The scopes copy 3 (\code{pilotierung_leistung}), 8 (\code{pilotierung}),
-10 (\code{haupttest_struktur}) or 15 (\code{bericht}) package blocks. Use the same
-scope when copying blocks and constructing the report input. Optional
-local chapters accepted by \code{\link[=render_report]{render_report()}} are not copied from the
-package; they can be added to the working directory separately.
+Copies the 15 bundled text blocks. Add optional local chapters
+accepted by \code{\link[=render_report]{render_report()}} to the working directory separately.
 }
 \examples{
 texts <- tempfile("report-texts-")

@@ -24,7 +24,7 @@ in @tbl-haupttest-referenz angegeben.
 #| label: haupttest_referenz_tabelle
 #| results: asis
 cat("Table: Referenzwerte für die Transformation der Personenfähigkeiten. {#tbl-haupttest-referenz}\n\n")
-cat(eatTechReport:::report_reference_table_markdown(results$main_test_results, config))
+cat(eatTechReport:::report_reference_table_markdown(results$main_test_stats, config))
 ```
 
 :::

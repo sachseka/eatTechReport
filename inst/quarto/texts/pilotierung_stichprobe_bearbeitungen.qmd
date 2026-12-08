@@ -6,26 +6,28 @@ response_summary <- if (config$report$subject == "ma") {
 } else {
   results$sample$responses_by_domain
 }
-pilot <- response_summary[response_summary$role == "pilot", , drop = FALSE]
-anchor <- response_summary[response_summary$role == "anchor", , drop = FALSE]
-anchor_label <- eatTechReport:::study_anchor_label(input$data$design)
-sentences <- eatTechReport:::study_response_sentences(pilot, config)
-if (length(sentences)) {
-  cat(paste(sentences, collapse = " "), sep = "")
-  if (nrow(anchor)) cat("[^ankeritem_bearbeitungen]")
-  cat("\n\n")
-} else {
-  cat("Der Itempool enthält keine Pilotierungsitems.\n\n")
-  if (nrow(anchor)) cat("Die Bearbeitungszahlen der ", anchor_label,
-                        " sind gesondert ausgewiesen.[^ankeritem_bearbeitungen]\n\n", sep = "")
-}
-if (nrow(anchor)) {
-  cat("[^ankeritem_bearbeitungen]: ",
-      if (nrow(pilot)) paste0("Ausgenommen sind die zur Verlinkung eingesetzten ", anchor_label, ". "),
-      paste(eatTechReport:::study_response_sentences(anchor, config, anchor_label), collapse = " "),
-      "\n\n", sep = "")
+if (!is.null(response_summary)) {
+  pilot <- response_summary[response_summary$role == "pilot", , drop = FALSE]
+  anchor <- response_summary[response_summary$role == "anchor", , drop = FALSE]
+  anchor_label <- eatTechReport:::study_anchor_label(input$data$design)
+  sentences <- eatTechReport:::study_response_sentences(pilot, config)
+  if (length(sentences)) {
+    cat(paste(sentences, collapse = " "), sep = "")
+    if (nrow(anchor)) cat("[^ankeritem_bearbeitungen]")
+    cat("\n\n")
+  } else {
+    cat("Der Itempool enthält keine Pilotierungsitems.\n\n")
+    if (nrow(anchor)) cat("Die Bearbeitungszahlen der ", anchor_label,
+                          " sind gesondert ausgewiesen.[^ankeritem_bearbeitungen]\n\n", sep = "")
+  }
+  if (nrow(anchor)) {
+    cat("[^ankeritem_bearbeitungen]: ",
+        if (nrow(pilot)) paste0("Ausgenommen sind die zur Verlinkung eingesetzten ", anchor_label, ". "),
+        paste(eatTechReport:::study_response_sentences(anchor, config, anchor_label), collapse = " "),
+        "\n\n", sep = "")
+  }
+  cat("*Anmerkung zur Zählung.* Die Angaben beziehen sich auf gültige beziehungsweise\n",
+      "bewertbare Antworten. ",
+      eatTechReport:::report_text_value(results$sample$response_definition, config), "\n\n", sep = "")
 }
 ```
-
-*Anmerkung zur Zählung.* Die Angaben beziehen sich auf gültige beziehungsweise
-bewertbare Antworten. `r eatTechReport:::report_markdown_text(results$sample$response_definition)`

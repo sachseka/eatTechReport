@@ -28,16 +28,14 @@ test_that("cover lookup accepts the same style-name case variants as template pr
 test_that("report authors and affiliation are explicit inputs independent of package authors", {
   authors <- c("Beate Beispiel", "Anna Anders", "Chris Dritte")
   affiliation <- c("Institut Eins", "Universit\u00e4t Zwei")
-  for (scope in c("pilotierung", "pilotierung_leistung")) {
-    input <- example_report(n_persons = 2L, n_pv = 1L, scope = scope,
-                              authors = authors, affiliation = affiliation)
-    expect_identical(input$config$report$authors, authors)
-    expect_identical(input$config$report$affiliation, affiliation)
-    expect_true(validate_report_input(input))
-    expect_false(any(grepl("Sachse|Schumann", input$config$report$authors)))
-  }
-  input <- example_leistung_input(n_persons = 2L, n_pv = 1L,
-                                   authors = "Einzelne Person", affiliation = "Eigenes Institut")
+  input <- example_report(n_persons = 2L, n_pv = 1L,
+                          authors = authors, affiliation = affiliation)
+  expect_identical(input$config$report$authors, authors)
+  expect_identical(input$config$report$affiliation, affiliation)
+  expect_true(validate_report_input(input))
+  expect_false(any(grepl("Sachse|Schumann", input$config$report$authors)))
+  input <- example_report(n_persons = 2L, n_pv = 1L,
+                          authors = "Einzelne Person", affiliation = "Eigenes Institut")
   expect_identical(input$config$report$authors, "Einzelne Person")
   expect_identical(input$config$report$affiliation, "Eigenes Institut")
   defaults <- example_report(n_persons = 2L, n_pv = 1L)$config$report

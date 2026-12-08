@@ -1,5 +1,5 @@
 test_that("mathematics figures separate the base from the two focus-domain groups", {
-  input <- example_report("v3_ma_mg_mm", scope = "haupttest_struktur")
+  input <- example_report("v3_ma_mg_mm")
   main_test <- summarise_report_input(input)$main_test
   plan <- main_test_figure_plan(input$config, main_test)
   expect_length(plan$selection, 0L)
@@ -18,7 +18,7 @@ test_that("mathematics figures separate the base from the two focus-domain group
 })
 
 test_that("German report figures compare all modules of each scale without extra selection plots", {
-  input <- example_report(scope = "haupttest_struktur")
+  input <- example_report()
   main_test <- summarise_report_input(input)$main_test
   plan <- main_test_figure_plan(input$config, main_test)
   expect_length(plan$selection, 0L)
@@ -32,7 +32,7 @@ test_that("German report figures compare all modules of each scale without extra
 })
 
 test_that("free module IDs cannot become paths and report groups never paginate", {
-  input <- example_report("v3_ma_mg_mm", scope = "haupttest_struktur")
+  input <- example_report("v3_ma_mg_mm")
   main_test <- summarise_report_input(input)$main_test
   original <- main_test$modules
   counts <- main_test$item_levels$modules
@@ -57,7 +57,7 @@ test_that("free module IDs cannot become paths and report groups never paginate"
 })
 
 test_that("legacy inputs need no figures and unused configured scales are omitted", {
-  input <- example_report(scope = "haupttest_struktur")
+  input <- example_report()
   main_test <- summarise_report_input(input)$main_test
   empty <- list(selection = list(), modules = list())
   expect_identical(main_test_figure_plan(input$config, NULL), empty)

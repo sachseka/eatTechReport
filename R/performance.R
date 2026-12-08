@@ -1,7 +1,7 @@
-#' Generate synthetic inputs for the performance chapter
+#' Generate synthetic inputs for a complete technical report
 #'
-#' Create a complete, unweighted VERA-3 performance example on the reporting
-#' metric. All values are simulated; no item-response model is fitted.
+#' Create a VERA-3 example with test design, sample, pilot-study performance,
+#' main-test selection and item results. All values are simulated.
 #'
 #' @param profile Example profile: `"v3_de_lesen_zuhoeren"` for German reading
 #'   and listening, or `"v3_ma_mg_ms"` for globally scaled mathematics.
@@ -17,27 +17,44 @@
 #' @param affiliation Shared affiliation for the authors. A character vector
 #'   supplies separate lines. NULL uses a visible placeholder. Stored in
 #'   `config$report$affiliation`.
+#' @param size `"small"` uses compact examples. `"realistic"` supplies larger
+#'   item pools, overlapping booklets, multiple classes and main-test tasks.
+#'   With `"realistic"`, omitted `n_persons` defaults to 2400 per scale instead
+#'   of 24. An explicitly supplied `n_persons` is respected.
 #'
-#' @return A list with `config` and `data`. `data$population` specifies the
-#'   expected person-scale pairs independently of the long `data$pvs` table.
-#'   Its schema is `0.2.0-draft` and its scope is `pilotierung_leistung`.
-#' @details The default pilot year and numerical cuts are illustrative, not
-#'   approved assessment specifications. The default 15 PVs reflect the current
-#'   expectation, not a fixed requirement. The caller's random state is restored.
-#' @seealso [validate_leistung_input()], [summarise_leistung_input()],
-#'   [plot_performance()], [example_report()]
+#' @return A list with `config` and `data` for [validate_report_input()] and
+#'   [render_report()]. The data include `pvs`, `design`, `sample`, `main_test`
+#'   and `main_test_stats`, along with optional `class_counts` and
+#'   `item_responses` for the pilot study.
+#' @details `config$report$data_origin` is `"synthetic"`. The default pilot year,
+#'   numerical cuts and transformation coefficients are illustrative. The number
+#'   of PVs is configurable. The caller's random state is restored.
+#' @seealso [validate_report_input()], [summarise_report_input()], [render_report()]
 #' @examples
-#' de <- example_leistung_input(seed = 42, n_pv = 15)
-#' summarise_leistung_input(de)$descriptives
-#' ma <- example_leistung_input("v3_ma_mg_mm")
+#' demo <- example_report(profile = "v3_ma_mg_ms", seed = 42)
+#' summarise_report_input(demo)$descriptives
 #' @export
-example_leistung_input <- function(profile = "v3_de_lesen_zuhoeren",
-                                  seed = 42L,
-                                  n_persons = 24L,
-                                  n_pv = 15L,
-                                  main_year = 2027L,
-                                  pilot_year = 2026L,
-                                  authors = NULL, affiliation = NULL) {
+example_report <- function(profile = "v3_de_lesen_zuhoeren", seed = 42L,
+                           n_persons = 24L, n_pv = 15L,
+                           main_year = 2027L, pilot_year = 2026L,
+                           authors = NULL, affiliation = NULL,
+                           size = c("small", "realistic")) {
+  size <- match.arg(size)
+  if (identical(size, "realistic") && missing(n_persons)) n_persons <- 2400L
+  input <- example_performance_data(profile, seed, n_persons, n_pv,
+                                    main_year, pilot_year, authors, affiliation)
+  if (identical(size, "realistic")) return(example_realistic_input(input, seed))
+  input$data$design <- example_design_data(input$config)
+  sample_data <- example_sample_data(input)
+  input$data[names(sample_data)] <- sample_data
+  input$data$main_test <- example_main_test_data(input$config)
+  input$data$main_test_stats <- example_main_test_stats(input$config, input$data$main_test)
+  validate_report_input(input)
+  input
+}
+
+example_performance_data <- function(profile, seed, n_persons, n_pv,
+                                     main_year, pilot_year, authors, affiliation) {
   profiles <- c("v3_de_lesen_zuhoeren", "v3_ma_mg_mm", "v3_ma_mg_ms")
   if (!is.character(profile) || length(profile) != 1L ||
       is.na(profile) || !profile %in% profiles) {
@@ -98,8 +115,6 @@ example_leistung_input <- function(profile = "v3_de_lesen_zuhoeren",
     cut_source = "illustrative_demo_only"
   ))
   config <- list(
-    schema_version = "0.2.0-draft",
-    scope = "pilotierung_leistung",
     report = list(study = "vera3", subject = subject, main_year = as.integer(main_year),
                   pilot_year = as.integer(pilot_year), data_origin = "synthetic",
                   authors = if (is.null(authors)) c("Autorin/Autor 1", "Autorin/Autor 2") else authors,
@@ -111,9 +126,6 @@ example_leistung_input <- function(profile = "v3_de_lesen_zuhoeren",
   )
 
   person_ids <- sprintf("demo_%03d", seq_len(n_persons))
-  population <- do.call(rbind, lapply(names(scales), function(scale_id) {
-    data.frame(person_id = person_ids, scale_id = scale_id, stringsAsFactors = FALSE)
-  }))
   # Ein technisches Beispiel mit korrelierten Wiederholungswerten je Person.
   # Dies sind keine aus einem IRT-Modell geschaetzten Plausible Values.
   shared_person_value <- stats::rnorm(n_persons, mean = 0, sd = 80)
@@ -129,47 +141,48 @@ example_leistung_input <- function(profile = "v3_de_lesen_zuhoeren",
       stringsAsFactors = FALSE
     )
   }))
-  rownames(population) <- rownames(pvs) <- NULL
-  input <- list(config = config, data = list(population = population, pvs = pvs))
-  validate_leistung_input(input)
-  input
+  rownames(pvs) <- NULL
+  list(config = config, data = list(pvs = pvs))
+}
+
+analysis_population_from_pvs <- function(pvs) {
+  unique(data.frame(person_id = pvs$person_id, scale_id = pvs$scale_id,
+                    stringsAsFactors = FALSE))
 }
 
 #' Validate complete performance inputs
 #'
-#' Check the configuration and all expected person-scale-PV combinations before
-#' calculating results. Missing or non-finite values are errors; no observations
-#' are dropped or imputed.
+#' Check the configuration and the full set of PVs for each person and scale
+#' represented in the input before calculating results.
 #'
-#' @param input A list with `config` and `data`, as returned by
-#'   [example_leistung_input()] or [example_report()]. For the extended report
-#'   scopes, only the performance component is checked or summarised here;
-#'   use [validate_report_input()] to validate all supplied report sections.
+#' @param input A complete report input with `config` and `data`, as returned
+#'   by [example_report()]. This function checks the configuration and PVs.
+#'   Use [validate_report_input()] to check all report sections.
 #' @return Invisibly `TRUE` for valid inputs; otherwise an error.
 #' @details German domain and scale codes are `DL`, `DH`, `DO`, and `DS`.
 #'   Mathematics domains `MZ`, `MG`, `MS`, `MR`, and `MD` all map to `MO`.
 #'   The legacy code `MM` may replace `MS`; supplying both is not supported.
-#'   Each person-scale pair must have exactly the configured PV identifiers.
-#'   `data$population` has exactly the columns `person_id` and `scale_id`;
 #'   `data$pvs` has exactly `person_id`, `scale_id`, `pv_id` and numeric `value`.
-#'   IDs are nonempty character values. Each scale requires at least two
-#'   persons and at least one PV per person, already on metric `bista_500`.
-#'   The population must be supplied independently of the PV table to detect
-#'   entirely missing persons or scales. All cases are unweighted, without
-#'   subgroups. Observed inputs cannot use cuts marked `illustrative_demo_only`.
+#'   The pairs of person and scale IDs in this table define the analysis
+#'   population. Each pair must have exactly the configured PV identifiers.
+#'   IDs are nonempty character values. Each configured scale requires at least
+#'   two persons and at least one PV per person, already on metric `bista_500`.
+#'   All cases are unweighted, without subgroups. Observed inputs cannot use
+#'   cuts marked `illustrative_demo_only`.
 #'   Cuts must be finite and strictly increasing; the number of distinct
 #'   `level_labels` must be one greater than the number of cuts. The example
 #'   uses Ia, Ib, II, III and IV, but labels and cuts are supplied by the caller.
 #' @examples
-#' validate_leistung_input(example_leistung_input())
+#' validate_leistung_input(example_report())
 #' @export
 validate_leistung_input <- function(input) {
-  input <- performance_component(input)
   fail <- function(message) stop(message, call. = FALSE)
-  exact_names <- function(x, expected, label, is_table = FALSE) {
+  exact_names <- function(x, expected, label, is_table = FALSE, optional = character()) {
     if ((is_table && !is.data.frame(x)) || (!is_table && (!is.list(x) || is.data.frame(x))) ||
-        is.null(names(x)) || anyDuplicated(names(x)) || !setequal(names(x), expected)) {
-      fail(paste0(label, " erwartet genau: ", paste(expected, collapse = ", "), "."))
+        is.null(names(x)) || anyDuplicated(names(x)) ||
+        !all(expected %in% names(x)) || any(!names(x) %in% c(expected, optional))) {
+      fail(paste0(label, " erwartet genau: ", paste(expected, collapse = ", "), ".",
+                  if (length(optional)) paste0(" Optional: ", paste(optional, collapse = ", "), ".")))
     }
   }
   strings <- function(x, label, unique = FALSE) {
@@ -190,15 +203,11 @@ validate_leistung_input <- function(input) {
   config <- input$config
   data <- input$data
   optional_config <- intersect(c("conventions", "editorial"), names(config))
-  exact_names(config, c("schema_version", "scope", "report", "domains", "focus_domains",
+  exact_names(config, c("report", "domains", "focus_domains",
                          "performance", "scales", optional_config), "config")
   validate_report_conventions(config$conventions)
   validate_report_editorial(config$editorial)
   validate_editorial_reliability(config$editorial$reliability_by_scale, config)
-  if (!identical(config$schema_version, "0.2.0-draft") ||
-      !identical(config$scope, "pilotierung_leistung")) {
-    fail("Erwartet werden schema_version = '0.2.0-draft' und scope = 'pilotierung_leistung'.")
-  }
   cover_fields <- intersect(c("authors", "affiliation"), names(config$report))
   exact_names(config$report, c("study", "subject", "main_year", "pilot_year", "data_origin", cover_fields),
               "config$report")
@@ -273,22 +282,20 @@ validate_leistung_input <- function(input) {
     }
   }
 
-  exact_names(data, c("population", "pvs"), "data")
-  exact_names(data$population, c("person_id", "scale_id"), "data$population", TRUE)
-  exact_names(data$pvs, c("person_id", "scale_id", "pv_id", "value"), "data$pvs", TRUE)
-  for (field in c("person_id", "scale_id")) strings(data$population[[field]], paste0("population$", field))
-  for (field in c("person_id", "scale_id", "pv_id")) strings(data$pvs[[field]], paste0("pvs$", field))
-  if (!setequal(data$population$scale_id, scale_ids)) fail("population muss alle und nur die konfigurierten Skalen enthalten.")
-  if (anyDuplicated(key(data$population$person_id, data$population$scale_id))) {
-    fail("population enthaelt doppelte Person-Skala-Zuordnungen.")
-  }
-  if (!is.numeric(data$pvs$value) || any(!is.finite(data$pvs$value))) {
+  exact_names(data, c("pvs", "design", "sample", "main_test", "main_test_stats"), "data",
+              optional = c("class_counts", "item_responses"))
+  pvs <- data$pvs
+  exact_names(pvs, c("person_id", "scale_id", "pv_id", "value"), "data$pvs", TRUE)
+  for (field in c("person_id", "scale_id", "pv_id")) strings(pvs[[field]], paste0("pvs$", field))
+  if (!setequal(pvs$scale_id, scale_ids)) fail("pvs muss alle und nur die konfigurierten Skalen enthalten.")
+  if (!is.numeric(pvs$value) || any(!is.finite(pvs$value))) {
     fail("pvs$value muss vollstaendig numerisch und endlich sein: keine NA-, NaN- oder Inf-Werte.")
   }
-  actual_keys <- key(data$pvs$person_id, data$pvs$scale_id, data$pvs$pv_id)
+  actual_keys <- key(pvs$person_id, pvs$scale_id, pvs$pv_id)
   if (anyDuplicated(actual_keys)) fail("pvs enthaelt doppelte Person-Skala-PV-Zuordnungen.")
+  population <- analysis_population_from_pvs(pvs)
   expected_keys <- unlist(lapply(scale_ids, function(scale_id) {
-    persons <- data$population$person_id[data$population$scale_id == scale_id]
+    persons <- population$person_id[population$scale_id == scale_id]
     if (length(persons) < 2L) fail(paste0("Skala '", scale_id, "' braucht mindestens zwei Personen."))
     pv_ids <- config$scales[[scale_id]]$pv_ids
     key(rep(persons, times = length(pv_ids)), scale_id,
@@ -298,7 +305,7 @@ validate_leistung_input <- function(input) {
   extra <- setdiff(actual_keys, expected_keys)
   if (length(missing) || length(extra)) {
     example <- if (length(missing)) missing[1L] else extra[1L]
-    fail(paste0("PV-Belegung stimmt nicht mit population und pv_ids ueberein: ",
+    fail(paste0("PV-Belegung je Person und Skala stimmt nicht mit pv_ids ueberein: ",
                 length(missing), " fehlende, ", length(extra), " unerwartete Zellen. Beispiel: ",
                 gsub("\r", " / ", example, fixed = TRUE), "."))
   }
@@ -321,7 +328,7 @@ validate_leistung_input <- function(input) {
 #'   within each PV then averaged. Values exactly equal to a cut belong to the
 #'   higher level. The first and last intervals extend to infinity.
 #' @examples
-#' results <- summarise_leistung_input(example_leistung_input())
+#' results <- summarise_leistung_input(example_report())
 #' results$descriptives
 #' results$percentages
 #' @export
@@ -332,7 +339,7 @@ summarise_leistung_input <- function(input) {
   per_scale <- lapply(names(config$scales), function(scale_id) {
     scale <- config$scales[[scale_id]]
     pvs <- data$pvs[data$pvs$scale_id == scale_id, , drop = FALSE]
-    n <- sum(data$population$scale_id == scale_id)
+    n <- length(unique(pvs$person_id))
     per_pv <- do.call(rbind, lapply(scale$pv_ids, function(pv_id) {
       values <- pvs$value[pvs$pv_id == pv_id]
       data.frame(scale_id = scale_id, pv_id = pv_id, n_persons = length(values),
@@ -364,63 +371,4 @@ summarise_leistung_input <- function(input) {
   })
   names(result) <- c("descriptives", "percentages", "per_pv")
   result
-}
-
-#' Generate example inputs for the implemented report scope
-#'
-#' A convenient entry point for synthetic report inputs. By default this includes
-#' test design, sample composition and performance. All example populations,
-#' item counts, booklet arrangements and cuts are illustrative, not real study
-#' results. The performance-only scope remains available explicitly.
-#'
-#' @inheritParams example_leistung_input
-#' @param scope `"pilotierung"` includes the implemented pilot-study sections;
-#'   `"pilotierung_leistung"` returns the earlier performance-only example;
-#'   `"haupttest_struktur"` also includes main-test selection and module structure.
-#'   `"bericht"` adds item statistics, illustrative transformations and all final
-#'   report chapters through the reference list.
-#' @param size `"small"` keeps the compact examples; `"realistic"` supplies
-#'   larger synthetic item pools, overlapping booklets, multiple classes and
-#'   main-test tasks. With `"realistic"`, omitted `n_persons` defaults to 2400
-#'   per scale instead of 24. An explicitly supplied `n_persons` is respected.
-#' @return A `config` and `data` list. The pilot-study scope uses schema
-#'   `0.3.0-draft` and adds `design` and `sample` to the performance input tables.
-#'   The extended scope uses schema `0.4.0-draft` and also adds `main_test`.
-#'   Scope `bericht` uses `0.5.0-draft` and adds `main_test_results`; its affine
-#'   transformation coefficients and item statistics are synthetic examples.
-#' @seealso [render_report()]
-#' @examples
-#' demo <- example_report(profile = "v3_ma_mg_mm", seed = 42)
-#' summarise_leistung_input(demo)$descriptives
-#' @export
-example_report <- function(profile = "v3_de_lesen_zuhoeren", seed = 42L,
-                           n_persons = 24L, n_pv = 15L,
-                           main_year = 2027L, pilot_year = 2026L,
-                           scope = c("pilotierung", "pilotierung_leistung", "haupttest_struktur", "bericht"),
-                           authors = NULL, affiliation = NULL,
-                           size = c("small", "realistic")) {
-  scope <- match.arg(scope)
-  size <- match.arg(size)
-  if (identical(size, "realistic") && missing(n_persons)) n_persons <- 2400L
-  input <- example_leistung_input(profile = profile, seed = seed,
-                                  n_persons = n_persons, n_pv = n_pv,
-                                  main_year = main_year, pilot_year = pilot_year,
-                                  authors = authors, affiliation = affiliation)
-  if (identical(size, "realistic")) return(example_realistic_input(input, scope, seed))
-  if (scope %in% c("pilotierung", "haupttest_struktur", "bericht")) {
-    input$config$scope <- scope
-    input$config$schema_version <- "0.3.0-draft"
-    input$data$design <- example_design_data(input$config)
-    input$data$sample <- example_sample_data(input)
-    if (scope %in% c("haupttest_struktur", "bericht")) {
-      input$config$schema_version <- "0.4.0-draft"
-      input$data$main_test <- example_main_test_data(input$config)
-    }
-    if (scope == "bericht") {
-      input$config$schema_version <- "0.5.0-draft"
-      input$data$main_test_results <- example_main_test_results(input$config, input$data$main_test)
-    }
-    validate_report_input(input)
-  }
-  input
 }

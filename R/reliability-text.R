@@ -1,13 +1,29 @@
 # Coding agreement is an upstream result, not an aggregate to infer from the
 # number of domains. A partial table deliberately leaves the other scales open.
+coding_reliability_item_set <- function(editorial) {
+  item_set <- editorial[["reliability_item_set"]]
+  if (!is.null(item_set)) item_set <- as.character(item_set)
+  legacy <- editorial[["pilot_item_reliability"]]
+  if (is.null(legacy)) {
+    if (is.null(item_set)) return("pilot_without_anchors")
+    return(item_set)
+  }
+  legacy_set <- if (isTRUE(legacy)) "all_pilot_items" else "main_test_items"
+  if (!is.null(item_set) && !identical(item_set, legacy_set)) {
+    stop("config$editorial: reliability_item_set und pilot_item_reliability widersprechen sich.",
+         call. = FALSE)
+  }
+  legacy_set
+}
+
 validate_editorial_reliability <- function(table, config = NULL,
-    pilot_items = isTRUE(config$editorial$pilot_item_reliability)) {
+    item_set = coding_reliability_item_set(config$editorial)) {
   if (is.null(table)) return(invisible(TRUE))
   fail <- function(message) {
     stop("config$editorial$reliability_by_scale: ", message, call. = FALSE)
   }
   fields <- c("scale_id", "agreement_percent", "cohen_kappa", "reliability_description")
-  if (pilot_items && !"reliability_description" %in% names(table)) {
+  if (!identical(item_set, "main_test_items") && !"reliability_description" %in% names(table)) {
     fields <- setdiff(fields, "reliability_description")
   }
   if (!is.data.frame(table) || nrow(table) == 0L || anyDuplicated(names(table)) ||
@@ -44,7 +60,8 @@ validate_editorial_reliability <- function(table, config = NULL,
 
 report_coding_reliability_text <- function(config) {
   table <- config$editorial$reliability_by_scale
-  validate_editorial_reliability(table, config)
+  item_set <- coding_reliability_item_set(config$editorial)
+  validate_editorial_reliability(table, config, item_set)
   value <- function(x) report_text_value(x, config)
   fields <- c("reliability_description", "agreement_percent", "cohen_kappa")
   description <- function(scale_id, global_fallback = FALSE) {
@@ -63,11 +80,14 @@ report_coding_reliability_text <- function(config) {
                   "Prozentuale \u00dcbereinstimmung f\u00fcr", "Kappa f\u00fcr"), label))
   }
   paragraph <- function(values, label = NULL) {
-    if (isTRUE(config$editorial$pilot_item_reliability)) {
+    if (!identical(item_set, "main_test_items")) {
       prefix <- if (is.null(label)) "In Mathematik " else paste0("Im Kompetenzbereich \u201e", label, "\u201c ")
+      items <- paste0("alle im Jahr ", value(config$report$pilot_year), " pilotierten Items")
+      if (identical(item_set, "pilot_without_anchors")) {
+        items <- paste(items, "mit Ausnahme der Ankeritems")
+      }
       return(paste0(prefix, "betrug die prozentuale \u00dcbereinstimmung zwischen den Kodierenden ",
-        "f\u00fcr alle im Jahr ", value(config$report$pilot_year),
-        " pilotierten Items im Median ", values[2L], " %. Das Kappa nach Cohen (1960) betrug ",
+        "f\u00fcr ", items, " im Median ", values[2L], " %. Das Kappa nach Cohen (1960) betrug ",
         values[3L], "."))
     }
     prefix <- if (is.null(label)) "Die in Haupttestmodule aufgenommenen Items wiesen " else

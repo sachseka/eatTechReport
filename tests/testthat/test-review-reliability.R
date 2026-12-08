@@ -5,7 +5,7 @@ review_reliability_fixture <- function() {
 }
 
 test_that("coding reliability tables permit partial coverage but reject ambiguous scales", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   table <- review_reliability_fixture()
   expect_true(validate_editorial_reliability(NULL, config))
   expect_true(validate_editorial_reliability(table, config))
@@ -72,9 +72,10 @@ test_that("coding reliability inputs reject nonfinite values, wrong units and ma
 })
 
 test_that("German coding reliability preserves scale order and separate results", {
-  config <- example_leistung_input()$config
+  config <- example_report()$config
   config$report$data_origin <- "observed"
-  config$editorial <- list(reliability_by_scale = review_reliability_fixture())
+  config$editorial <- list(reliability_item_set = "main_test_items",
+                           reliability_by_scale = review_reliability_fixture())
   text <- report_coding_reliability_text(config)
   paragraphs <- strsplit(text, "\n\n", fixed = TRUE)[[1L]]
   expect_length(paragraphs, 2L)
@@ -100,8 +101,9 @@ test_that("German coding reliability preserves scale order and separate results"
 })
 
 test_that("open and supplied per-scale values are highlighted and safely escaped", {
-  config <- example_leistung_input()$config
-  config$editorial <- list(reliability_by_scale = review_reliability_fixture()[1L, ])
+  config <- example_report()$config
+  config$editorial <- list(reliability_item_set = "main_test_items",
+                           reliability_by_scale = review_reliability_fixture()[1L, ])
   config$editorial$reliability_by_scale$reliability_description <- "eine [gute] **Reliabilität**"
   text <- report_coding_reliability_text(config)
   expect_match(text, '[Prozentuale Übereinstimmung für Lesen]{custom-style="EatSimulatedValue"}', fixed = TRUE)
@@ -115,9 +117,10 @@ test_that("open and supplied per-scale values are highlighted and safely escaped
 })
 
 test_that("mathematics retains global prose with explicit per-scale overrides", {
-  config <- example_leistung_input("v3_ma_mg_ms")$config
+  config <- example_report("v3_ma_mg_ms")$config
   config$report$data_origin <- "observed"
-  config$editorial <- list(reliability_description = "eine gute Reliabilität",
+  config$editorial <- list(pilot_item_reliability = FALSE,
+                           reliability_description = "eine gute Reliabilität",
                            agreement_percent = 97.5, cohen_kappa = .88)
   text <- report_coding_reliability_text(config)
   expect_match(text, "Die in Haupttestmodule aufgenommenen Items wiesen eine gute Reliabilität auf.", fixed = TRUE)
@@ -130,7 +133,7 @@ test_that("mathematics retains global prose with explicit per-scale overrides", 
   expect_match(text, "91,3", fixed = TRUE)
   expect_false(grepl("97,5", text, fixed = TRUE))
   config$editorial <- NULL
-  expect_match(report_coding_reliability_text(config), "Einordnung der Interrater", fixed = TRUE)
+  expect_match(report_coding_reliability_text(config), "mit Ausnahme der Ankeritems", fixed = TRUE)
   config$report$subject <- "unknown"
   expect_error(report_coding_reliability_text(config), "nur Deutsch oder Mathematik")
 })
@@ -145,10 +148,41 @@ test_that("pilot-wide agreement identifies the year and does not relabel selecte
   expect_match(text, paste0("alle im Jahr ", input$config$report$pilot_year, " pilotierten Items"), fixed = TRUE)
   expect_match(text, "Median 89,0 %", fixed = TRUE)
   expect_match(text, "Median 91,3 %", fixed = TRUE)
-  expect_false(grepl("Haupttestmodule|Einordnung", text))
-  expect_error(report_editorial(reliability_by_scale = table), "reliability_description")
+  expect_false(grepl("Haupttestmodule|Einordnung|Ankeritems", text))
+  input$config$editorial$reliability_item_set <- "all_pilot_items"
+  expect_identical(report_coding_reliability_text(input$config), text)
+  input$config$editorial$pilot_item_reliability <- NULL
+  expect_identical(report_coding_reliability_text(input$config), text)
   input <- example_report("v3_ma_mg_ms")
   input$config$editorial <- report_editorial(pilot_item_reliability = TRUE,
     agreement_percent = 93, cohen_kappa = .83)
   expect_match(report_coding_reliability_text(input$config), "In Mathematik")
+})
+
+test_that("coding reliability defaults to pilot items excluding anchors", {
+  table <- review_reliability_fixture()[c("scale_id", "agreement_percent", "cohen_kappa")]
+  input <- example_report()
+  input$config$editorial <- report_editorial(reliability_by_scale = table)
+  expect_true(validate_report_input(input))
+  text <- report_coding_reliability_text(input$config)
+  expect_match(text, "pilotierten Items mit Ausnahme der Ankeritems", fixed = TRUE)
+  expect_match(text, "91,3", fixed = TRUE)
+  input$config$editorial$reliability_item_set <- "pilot_without_anchors"
+  expect_identical(report_coding_reliability_text(input$config), text)
+  expect_error(report_editorial(reliability_item_set = "main_test_items",
+                                reliability_by_scale = table), "reliability_description")
+  expect_error(report_editorial(reliability_item_set = c(auswahl = "main_test_items"),
+                                reliability_by_scale = table), "reliability_description")
+  expect_error(report_editorial(pilot_item_reliability = FALSE,
+                                reliability_by_scale = table), "reliability_description")
+})
+
+test_that("coding reliability rejects unknown item sets and conflicting legacy flags", {
+  expect_error(report_editorial(reliability_item_set = "pilot"), "reliability_item_set")
+  expect_error(report_editorial(reliability_item_set = c("all_pilot_items", "main_test_items")),
+               "reliability_item_set")
+  expect_error(report_editorial(reliability_item_set = "pilot_without_anchors",
+                                pilot_item_reliability = TRUE), "widersprechen")
+  expect_error(report_editorial(reliability_item_set = "all_pilot_items",
+                                pilot_item_reliability = FALSE), "widersprechen")
 })

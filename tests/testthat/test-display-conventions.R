@@ -12,11 +12,9 @@ render_age_paragraph <- function(age) {
 
 test_that("the age paragraph reports missing percentages within the analysis population", {
   input <- example_report(n_persons = 6L)
-  ages <- input$data$sample$characteristics$age$values
-  ages$value[] <- NA_real_
-  analysis <- match(unique(input$data$population$person_id), ages$person_id)
-  ages$value[analysis[-1L]] <- c(8, 8.5, 9, 9.5, 10)
-  input$data$sample$characteristics$age$values <- ages
+  input$data$sample$age[] <- NA_real_
+  analysis <- match(unique(input$data$pvs$person_id), input$data$sample$person_id)
+  input$data$sample$age[analysis[-1L]] <- c(8, 8.5, 9, 9.5, 10)
   age <- summarise_report_input(input)$sample$characteristics$age
   text <- render_age_paragraph(age)
   expect_match(text, "fehlende Angaben: 16,7 %", fixed = TRUE)
@@ -27,11 +25,11 @@ test_that("the age paragraph reports missing percentages within the analysis pop
 
 test_that("age text distinguishes zero, complete and unmeasurable missingness", {
   input <- example_report(n_persons = 6L)
-  input$data$sample$characteristics$age$values$value[] <- 8.5
+  input$data$sample$age[] <- 8.5
   age <- summarise_report_input(input)$sample$characteristics$age
   expect_match(render_age_paragraph(age), "fehlende Angaben: 0,0 %", fixed = TRUE)
 
-  input$data$sample$characteristics$age$values$value[] <- NA_real_
+  input$data$sample$age[] <- NA_real_
   age <- summarise_report_input(input)$sample$characteristics$age
   text <- render_age_paragraph(age)
   expect_match(text, "fehlende Angaben: 100,0 %", fixed = TRUE)

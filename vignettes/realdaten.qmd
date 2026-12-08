@@ -1,0 +1,464 @@
+---
+title: "Realdaten anbinden"
+lang: de
+format:
+  html:
+    minimal: true
+execute:
+  warning: false
+  message: false
+---
+
+Ein Berichtsobjekt enthält `config` für den Durchgang und die Skalen sowie
+`data` für die Ergebnisse und Angaben zum Testdesign.
+
+## Mit einem Beispielobjekt beginnen
+
+`bericht-ma.rds` enthält das vollständige simulierte Beispielobjekt für
+Mathematik, `bericht-de.rds` das für Deutsch. Beide Dateien liegen im
+Quellprojekt unter `inst/examples/` und werden mit dem Paket installiert.
+
+```{r}
+library(eatTechReport)
+
+input <- readRDS(system.file(
+  "examples", "bericht-ma.rds",  # für Deutsch "bericht-de.rds"
+  package = "eatTechReport", mustWork = TRUE  # stoppt sofort, wenn die Datei fehlt
+))
+```
+
+Passe die Angaben in `config` an und ersetze die Beispielwerte in `data` durch
+die Ergebnisse deines Durchgangs. Übernimm IDs als Text, damit führende Nullen
+erhalten bleiben, und verwende dieselben IDs in allen verknüpften Blöcken.
+Setze nach dem Befüllen `input$config$report$data_origin <- "observed"`. Damit
+kennzeichnest du, dass du alle Beispielwerte durch deine Realdaten ersetzt hast.
+
+Die folgenden R-Blöcke zeigen alle Felder an einem simulierten Beispiel für
+Mathematik. Zusammen sind sie als vollständiges Beispiel ausführbar.
+
+## `config`
+
+```{r}
+config <- list(
+  report = list(
+    study = "vera3",
+    subject = "ma",  # oder "de"
+    main_year = 2027L,
+    pilot_year = 2026L,
+    data_origin = "synthetic",  # bei Realdaten "observed"
+    authors = c("Erika Muster", "Max Muster"),  # optional
+    affiliation = "Beispielinstitut"            # optional
+  ),
+  domains = data.frame(
+    domain_id = c("MZ", "MG", "MS", "MR", "MD"),
+    label = c("Zahl und Operation", "Größen und Messen",
+              "Muster, Strukturen und funktionaler Zusammenhang", "Raum und Form",
+              "Daten und Zufall"),
+    scale_id = "MO"  # für Deutsch je nach Bereich "DL", "DH", "DO" oder "DS"
+  ),
+  focus_domains = c("MG", "MS"),  # zwei Leitideen, bei Deutsch character(0)
+  performance = list(
+    population = "all",
+    weighted = FALSE,
+    subgroups = FALSE
+  ),
+  scales = list(
+    MO = list(
+      label = "Mathematik global",
+      metric = "bista_500",
+      pv_ids = c("PV1", "PV2"),
+      cuts = c(400, 460, 530, 600),
+      level_labels = c("Ia", "Ib", "II", "III", "IV"),
+      cut_source = "illustrative_demo_only"  # Kennung für simulierte Cuts
+    )
+  )
+)
+```
+
+- **Durchgang.** Gib Haupttestjahr und Pilotierungsjahr als ganze Jahreszahlen
+  an. `authors` und `affiliation` sind optionale Zeichenvektoren für das Deckblatt.
+- **Mathematik (`"ma"`).** Lege die fünf gezeigten Leitideen an. Alle verweisen
+  auf `MO`. Wähle zwei unterschiedliche Leitideen für `focus_domains`.
+- **Skalen.** Gib pro Skala mindestens eine eindeutige PV-Kennung und einen
+  endlichen Cut an. Die Cuts sind streng aufsteigend. Es gibt ein Stufenlabel
+  mehr als Cuts. Bei Realdaten enthält `cuts` die freigegebenen Grenzwerte und
+  `cut_source` **eine einzelne nichtleere Zeichenkette** mit Quelle und Stand.
+  Beispielwert ist `"Freigabedokument Stufengrenzen Mathematik, Version 2"`.
+  Ein Dateiname oder Pfad kann Teil des Vermerks sein. Das Paket verwendet die
+  Angabe als Text.
+- **`performance`.** Übernimm die gezeigten Werte für die ungewichtete
+  Auswertung der Personen in `data$pvs`.
+
+### Mehrere Bereiche in Deutsch
+
+Je Bereich gibt es eine Zeile in `domains`. Hier ein Beispiel für Lesen und
+Zuhören. Bis zu vier Bereiche sind möglich, darunter Orthografie (`DO`) und
+Sprachgebrauch (`DS`).
+
+```r
+config$report$subject <- "de"
+config$domains <- data.frame(
+  domain_id = c("DL", "DH"),
+  label = c("Lesen", "Zuhören"),
+  scale_id = c("DL", "DH")
+)
+config$focus_domains <- character(0)
+```
+
+Zu diesen zwei Bereichen gehören `config$scales$DL` und `config$scales$DH`,
+jeweils mit eigenen PV-Kennungen, Cuts und Quellenangaben. In `data$pvs` steht
+je Zeile die passende `scale_id`.
+
+### Optionale Ergänzungen für `config`
+
+`conventions` und `editorial` liefern Angaben für den Berichtstext. Die
+Beispielwerte in `conventions` stammen aus Abschnitt 2.4.3 des kommentierten
+Deutsch-Berichts.
+
+```{r}
+config$conventions <- list(
+  item_selection = list(
+    discrimination_target = 0.25,
+    discrimination_min = 0.10,
+    infit_max = 1.10,
+    infit_exception_max = 1.25
+  )
+)
+config$editorial <- list(
+  study_period = "Mai und Juni 2026",
+  changed_conditions_included = FALSE,  # TRUE bei Einbezug veränderter Testbedingungen
+  reliability_item_set = "pilot_without_anchors",  # auch "all_pilot_items" oder "main_test_items"
+  reliability_by_scale = data.frame(
+    scale_id = "MO",
+    agreement_percent = 94,
+    cohen_kappa = 0.86,
+    reliability_description = "Hohe Übereinstimmung"
+  )
+)
+```
+
+- **`conventions`.** Wenn du den Block angibst, sind alle vier Schwellen in
+  `item_selection` erforderlich. [Weitere Konventionen](../reference/report_conventions.html)
+- **`editorial`.** `reliability_item_set` benennt die Bezugsgruppe der bereits
+  berechneten Kodierkennwerte. Standard ist `"pilot_without_anchors"` für alle
+  pilotierten Items außer den Ankeritems. `"all_pilot_items"` schließt die
+  Ankeritems ein, `"main_test_items"` steht für die Haupttestauswahl.
+  `reliability_by_scale` enthält höchstens eine Zeile je Skala. Bei den beiden
+  Pilotgruppen ist `reliability_description` optional.
+  [Weitere Textangaben](../reference/report_editorial.html)
+
+## `data$pvs`
+
+```{r}
+data <- list(
+  pvs = data.frame(
+    person_id = rep(c("001", "002", "003"), times = 2L),
+    scale_id = "MO",
+    pv_id = rep(c("PV1", "PV2"), each = 3L),
+    value = c(420, 510, 590, 440, 495, 610)
+  )
+)
+
+input <- list(config = config, data = data)
+```
+
+Die Kombinationen aus `person_id` und `scale_id` bestimmen die
+Auswertungsstichprobe. Gib je Skala mindestens zwei Personen an. Pro Person
+und Skala braucht es genau eine Zeile für jede konfigurierte `pv_id` mit
+einem endlichen `value` auf der 500er-Berichtsskala. Bei einem breiten Export
+wird der jeweilige PV-Spaltenname zu `pv_id` und der Zahlenwert zu `value`.
+
+Die Vollständigkeitsprüfung erfasst die gelieferten Person-Skala-Paare.
+Gleiche die erfassten Personen je Skala mit deiner vorgesehenen Fallauswahl ab,
+um Personen mit vollständig fehlenden PVs zu erkennen.
+
+## `data$design`
+
+### Design aus eatPrepTBA übernehmen {#design-aus-eatpreptba}
+
+Hole für Testcenter-Daten den Export mit
+`eatPrepTBA::get_design(workspace, units = NULL)`. Aus dem um Item- und
+Testplanangaben ergänzten Export erzeugt `design_from_eatpreptba()` die sechs
+Tabellen für `data$design`.
+Kennzeichne die Normierungsblöcke aus dem Testplan in `design$is_norming`.
+Im Beispiel ist `T03` die Testlet-ID des Normierungsblocks.
+
+```{r}
+#| eval: false
+# Ohne kind-Spalte gilt "block". Weitere Werte sind "instruction" und "pause".
+# Ohne eigene block_id ist die Testlet-ID zugleich die Block-ID.
+# Ohne module-Spalte gilt "none". Weitere Werte sind "base" und "supplement".
+design$is_norming <- design$testlet_id %in% c("T03")
+
+input$data$design <- design_from_eatpreptba(
+  design,
+  config = input$config,
+  pauses = NULL  # Standard, wenn keine Pausen zusätzlich einzufügen sind
+)
+```
+
+Für eine zusätzliche Pause von fünf Minuten nach Testlet 2 in `H01` kannst
+du `pauses = data.frame(booklet_id = "H01", after_testlet_no = 2L,
+duration_minutes = 5)` einsetzen. Wenn du eigene `block_id` vergibst,
+verwende für die Normierungskennzeichnung diese IDs aus deiner Blockliste
+und markiere den Block in allen Testversionen gleich.
+
+Der Export liefert Heft- und Testlet-IDs, Positionen, Labels und `unit_key`.
+Ergänze nur die Angaben, die in deinem Objekt fehlen. `item_id` lässt sich aus den
+Studio-Metadaten übernehmen, zum Beispiel mit `eatPrepTBA::add_item_id()` für
+einen Variablenexport. `task_id`, `domain_id` und `role` stammen aus der Itemliste.
+Aus dem Testplan kommen die geplanten Zeiten als `duration_minutes`,
+die Zuteilungsregel (`assignment_unit`, `assignment_description`) und bei
+einem modularisierten Design die Zuordnung in `module`.
+
+Liegen Itemliste und Testplan als eigene Tabellen vor, kannst du sie über
+`items`, `testlets` und `design_rules` übergeben. Aus `items$unit_key` leitet
+der Adapter dann auch die Unit-Item-Zuordnung ab.
+[Argumente der Design-Konvertierung](../reference/design_from_eatpreptba.html)
+
+### Beispielstruktur von `data$design` {#design-direkt-in-r}
+
+Der Import oben ist der Standardweg für Testcenter-Daten und befüllt
+`input$data$design`. Danach kannst du direkt mit der
+[Stichprobe](#datasample) weitermachen.
+Der folgende Code veranschaulicht die Struktur der sechs Tabellen mit
+simulierten Werten.
+
+```{r}
+# Für das simulierte Gesamtbeispiel dieser Vignette
+input$data$design <- list(
+  items = data.frame(
+    item_id = c("P01", "P02", "N01"),
+    task_id = c("A01", "A02", "AN01"),
+    domain_id = "MG",
+    role = c("pilot", "pilot", "anchor")
+  ),
+  blocks = data.frame(
+    block_id = c("B01", "B02", "BN01"),
+    label = c("Aufgabenblock 1", "Aufgabenblock 2", "Normierungsblock"),
+    module = c("base", "base", "none"),  # auch "supplement"
+    is_norming = c(FALSE, FALSE, TRUE)  # optional, TRUE für Normierungsblöcke
+  ),
+  block_items = data.frame(
+    block_id = c("B01", "B02", "BN01"), item_id = c("P01", "P02", "N01")
+  ),
+  booklets = data.frame(booklet_id = c("H01", "H02"), design_id = "D01"),
+  booklet_slots = data.frame(
+    booklet_id = rep(c("H01", "H02"), each = 3L),
+    position = rep(1:3, times = 2L),
+    kind = rep(c("instruction", "block", "block"), times = 2L),  # auch "pause"
+    block_id = c(NA_character_, "B01", "BN01", NA_character_, "B02", "BN01"),
+    duration_minutes = rep(c(5, 20, 10), times = 2L)
+  ),
+  design_rules = data.frame(
+    design_id = "D01", label = "Pilotierung",
+    assignment_unit = "person",  # auch "class" oder "school"
+    assignment_description = paste(
+      "Innerhalb jeder Klasse wurden die beiden Testversionen",
+      "abwechselnd an die Schülerinnen und Schüler ausgegeben."
+    )
+  )
+)
+```
+
+- Verwende in `items$domain_id` die konfigurierten Domänen. Ordne jedes Item in
+  `block_items` mindestens einem Block zu. Die Itemrolle `"anchor"` und die
+  Blockkennzeichnung `is_norming` sind getrennte Angaben. Setze `is_norming`
+  anhand des Testplans für jeden ausgewiesenen Normierungsblock auf `TRUE`.
+- Jede Testversion verweist auf ein Teildesign in `design_rules` und enthält
+  mindestens einen Block. `booklet_slots` enthält eine Zeile pro Heftposition.
+  Die Position ist eine positive ganze Zahl, die Dauer steht in Minuten.
+  Bei `"instruction"` und `"pause"` steht in `block_id` `NA_character_`.
+- Verwende `assignment_unit = "person"`, wenn die Version innerhalb der Klasse
+  einzelnen Personen zugeteilt wird. Halte in `assignment_description` die
+  tatsächliche Regel fest, etwa eine abwechselnde oder zufällige Verteilung.
+
+## `data$sample`
+
+Für die Stichprobe reicht eine Tabelle mit einer Zeile pro Person.
+
+```{r}
+input$data$sample <- data.frame(
+  person_id = c("001", "002", "003", "004"),  # wie in data$pvs
+  land = "Beispielland",  # Name des Bundeslands im Bericht
+  class_id = "K01",  # Klassen-ID innerhalb des Landes
+  participation_status = "usable",  # Standard, auch "only_missing" oder "technical_failure"
+  age = c(9.2, 9.5, NA_real_, 9.3),  # optional, Alter in Jahren
+  gender = c("weiblich", "männlich", NA, "weiblich"),  # optional, auch "divers"
+  family_language = c("immer Deutsch", NA, "Deutsch und eine andere Sprache", "immer Deutsch"),  # optional
+  altered_conditions = c(FALSE, FALSE, NA, TRUE),  # optional, veränderte Testbedingungen
+  altered_conditions_reason = c(NA, NA, NA, "Zieldifferenter Unterricht")  # optional
+)
+```
+
+`person_id`, `land` und `class_id` sind Pflicht. Ohne `participation_status`
+gelten alle Zeilen als Teilnehmende. Gib den Status an, wenn deine Liste auch
+Anmeldungen mit ausschließlich fehlenden Antworten (`"only_missing"`) oder
+einem vollständigen technischen Ausfall (`"technical_failure"`) enthält. Jede
+Person in `data$pvs` muss in `data$sample` als teilnehmend erfasst sein.
+
+Lass ein Hintergrundmerkmal weg, wenn es nicht erhoben wurde. Gib `NA` für
+fehlende Angaben einzelner Personen an. Für `family_language` verwendest du
+die Kategorien aus deinem Codebuch. Als Faktor kannst du deren Reihenfolge
+vorgeben. In `altered_conditions_reason` kannst du den Grund dokumentieren,
+wenn eine teilnehmende Person wegen veränderter Testbedingungen aus der
+Auswertung ausgeschlossen wurde und deshalb keine PVs hat.
+
+## `data$class_counts` (optional)
+
+Aus `data$sample` zählt das Paket die Klassen mit mindestens einer teilnehmenden
+Person. Mit `data$class_counts` kannst du die angefragten und teilnehmenden
+Klassenzahlen aus der Rücklaufübersicht übergeben. Gib je Land aus `data$sample`
+eine Zeile an. Ergänze bei Bedarf Länder ohne Teilnahme.
+
+```{r}
+input$data$class_counts <- data.frame(
+  land = "Beispielland",  # wie in data$sample
+  n_requested_classes = 2L,
+  n_participating_classes = 1L
+)
+```
+
+## `data$item_responses` (optional)
+
+Mit den Bearbeitungszahlen zeigt der Bericht Spannweite und Median der gültigen
+Antworten pro Item. Übernimm `n_valid` aus deiner Itemauswertung für jedes
+Design-Item einschließlich der Ankeritems. Die Definition erklärt, welche
+Personen und Antworten du mitgezählt hast.
+
+```{r}
+input$data$item_responses <- list(
+  counts = data.frame(
+    item_id = c("P01", "P02", "N01"), n_valid = c(2L, 1L, 3L)
+  ),
+  definition = paste(
+    "Gültig bewertete Antworten in der Auswertungsstichprobe.",
+    "Auslassungen gelten als fehlend."
+  )
+)
+```
+
+Wenn du einen der beiden optionalen Blöcke aus dem geladenen Beispiel nicht
+brauchst, entferne ihn mit `input$data$class_counts <- NULL` beziehungsweise
+`input$data$item_responses <- NULL`.
+
+## `data$main_test`
+
+Ordne in `module_tasks` die Aufgaben den Modulen zu. Liste in `task_items`
+die Items je Aufgabe auf. Beide Tabellen verwenden dieselbe `task_id`.
+
+```{r}
+input$data$main_test <- list(
+  module_tasks = data.frame(
+    module_id = c("M01", "M02"),
+    module_label = c("Basismodul", "Ergänzungsmodul"),
+    module_type = c("base", "supplement"),  # auch "domain"
+    module_position = 1:2, duration_minutes = c(20, 15),
+    task_id = c("AT01", "AT02"), task_label = c("Längen vergleichen", "Muster fortsetzen"),
+    task_position = c(1L, 1L),  # Position der Aufgabe innerhalb ihres Moduls
+    domain_id = c("MG", "MS")  # aus config$domains$domain_id
+  ),
+  task_items = data.frame(
+    task_id = c("AT01", "AT02"), item_id = c("HT01", "HT02"),
+    item_position = c(1L, 1L),  # Position des Items innerhalb seiner Aufgabe
+    level_label = c("II", "Ib"),  # optional, aus level_labels der zugehörigen Skala
+    pilot_year = c(2025L, 2026L)  # optional, NA bei unbekannter Herkunft
+  )
+)
+```
+
+- Wiederhole in `module_tasks` die Modulbezeichnung, den Typ, die Position
+  und die Dauer je `module_id` einheitlich. Bei wiederverwendeten Aufgaben
+  bleiben Titel und Domäne je `task_id` gleich.
+- In `task_items` steht jedes Item einmal. Ein Modul übernimmt die Items
+  seiner Aufgaben in der Reihenfolge von `item_position`. Für Teilaufgaben
+  kannst du in `module_tasks` die Listenspalte `item_ids` ergänzen. Ein
+  Zeichenvektor gibt die ausgewählten Items in der gewünschten Reihenfolge an.
+  Ein leeres Element übernimmt alle Items der Aufgabe.
+- Für Stufengrafiken braucht jedes Item ein `level_label`. `pilot_year`
+  dokumentiert das Jahr der Erprobung. Für mehrere Jahre je Item kannst du
+  die Spalte als Liste von Jahresvektoren anlegen.
+
+## `data$main_test_stats`
+
+```{r}
+input$data$main_test_stats <- list(
+  item_statistics = data.frame(
+    item_id = c("HT01", "HT02"), p_correct = c(0.62, 0.70), logit = c(0.40, -0.25)
+  ),
+  transformations = data.frame(
+    scale_id = "MO",
+    target = c("person", "item"),  # je Skala eine Zeile pro Ziel
+    intercept = c(500, 500),  # Berichtswert bei Logit 0
+    slope = c(60, 50),  # zusätzliche Berichtspunkte je +1 Logit
+    source_label = "Illustrative Beispieltransformation"
+  ),
+  definitions = list(
+    p_correct = "Anteil vollständig richtiger Lösungen an den gültig bewerteten Antworten.",
+    logit = "Itemschwierigkeit auf der Logit-Metrik der Beispielkalibrierung.",
+    population = "Auswertungsstichprobe der jeweiligen Pilotierung."
+  )
+)
+```
+
+- `item_statistics` enthält eine Zeile pro ausgewähltem Item. `p_correct` ist
+  ein Anteil von 0 bis 1, `logit` kommt aus der dokumentierten Auswertung.
+- `definitions` beschreibt Erfolgskriterium und Nenner der Lösungshäufigkeit,
+  Logit-Metrik und Auswertungsstichprobe.
+
+Übernimm für jede verwendete Skala die freigegebenen Koeffizienten für Personen
+und Items aus deiner Skalierung. Ein Item mit `logit = 0.40`, `intercept = 500`
+und `slope = 50` liegt auf der Berichtsskala bei `500 + 50 * 0.40 = 520`.
+Das Paket berechnet damit die Itemschwierigkeiten auf der Berichtsskala.
+Die Personenkoeffizienten dokumentieren im Bericht die Referenzwerte der
+Umrechnung. Die Personen-PVs lieferst du bereits auf der Berichtsskala.
+
+## Prüfen und ausgeben
+
+```{r}
+validate_report_input(input)
+ergebnis <- summarise_report_input(input)
+```
+
+<details>
+<summary>Vollständige Ausgabe von <code>str()</code> mit Spaltentypen</summary>
+
+```{r}
+str(input$config, vec.len = 1L)
+str(input$data, vec.len = 1L)
+```
+
+</details>
+
+Vergleiche vor dem Rendern die Kennwerte und Fallzahlen in `ergebnis` mit deiner
+Auswertung. Zum Prüfen einzelner Grafiken gibt es
+[PV-Verteilungen](../reference/plot_performance.html) und
+[Itemverteilungen nach Kompetenzstufen](../reference/plot_item_levels.html).
+
+### Bericht erstellen und Text bearbeiten
+
+Für den Word-Export muss Quarto installiert sein. Das Paket bringt eine
+Word-Vorlage mit. Für eigene Formulierungen legt `edit_report_texts()`
+bearbeitbare `.qmd`-Dateien an. Lass vorhandene R-Ausdrücke und
+Überschriftenanker in den Textbausteinen stehen.
+
+```{r}
+#| eval: false
+edit_report_texts("lokal/redaktion")
+# Texte in lokal/redaktion bearbeiten und den Bericht erneut erstellen
+```
+
+```{r}
+#| eval: false
+bericht <- render_report(
+  config = input$config, data = input$data,
+  output_dir = "lokal/realdaten/probelauf",
+  text_dir = "lokal/redaktion"  # Standard: NULL für die mitgelieferten Texte
+)
+bericht$path
+```
+
+Verwende einen privaten Ausgabeordner. `archive/inputs.rds` enthält das gesamte
+Eingabeobjekt einschließlich der Personen-PVs. Unter Windows kann Word das
+Inhaltsverzeichnis und die Seitenzahlen aktualisieren.
+[Optionen für den Word-Export](../reference/render_report.html)
