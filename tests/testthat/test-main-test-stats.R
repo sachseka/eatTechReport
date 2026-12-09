@@ -5,7 +5,7 @@ main_results_fixture <- function(profile = "v3_de_lesen_zuhoeren") {
        data = example_main_test_stats(config, main_test))
 }
 
-test_that("final item summaries use supplied affine item transformations", {
+test_that("final item summaries use the derived item transformations", {
   for (profile in c("v3_de_lesen_zuhoeren", "v3_ma_mg_mm")) {
     fixture <- main_results_fixture(profile)
     expect_true(validate_main_test_stats(fixture$data, fixture$config, fixture$main_test))
@@ -20,6 +20,30 @@ test_that("final item summaries use supplied affine item transformations", {
     expect_true(all(result$item_statistics$p_correct >= 0 & result$item_statistics$p_correct <= 1))
     if (profile == "v3_ma_mg_mm") expect_identical(unique(result$module_statistics$scale_id), "MO")
   }
+})
+
+test_that("reference values are converted to the coefficients used in the report", {
+  fixture <- main_results_fixture("v3_ma_mg_mm")
+  data <- fixture$data
+  data$transformations$m_ref <- c(0.25, -0.2)
+  data$transformations$sd_ref <- c(1.25, 2)
+  data$transformations$response_probability <- c(NA_real_, 0.8)
+  result <- summarise_main_test_stats(data, fixture$config, fixture$main_test)
+
+  expect_equal(result$transformations$slope, c(80, 50))
+  expect_equal(result$transformations$intercept, c(480, 510 + 50 * stats::qlogis(0.8)))
+  expect_equal(result$item_statistics$report_score,
+               500 + 50 * (result$item_statistics$logit + stats::qlogis(0.8) + 0.2))
+
+  legacy <- data
+  legacy$transformations <- result$transformations
+  expect_identical(summarise_main_test_stats(legacy, fixture$config, fixture$main_test), result)
+
+  data$transformations$response_probability <- NULL
+  unshifted <- summarise_main_test_stats(data, fixture$config, fixture$main_test)
+  expect_equal(unshifted$transformations$intercept, c(480, 510))
+  data$transformations$response_probability <- NA
+  expect_identical(summarise_main_test_stats(data, fixture$config, fixture$main_test), unshifted)
 })
 
 test_that("module statistics distinguish reused items and mixed scale modules", {
@@ -114,20 +138,32 @@ test_that("invalid item statistics fail before summarising", {
   }
 })
 
-test_that("affine coefficients and explanatory metadata are explicit and finite", {
+test_that("reference parameters and explanatory metadata are explicit and finite", {
   fixture <- main_results_fixture()
   valid <- fixture$data
   check <- function(data) validate_main_test_stats(data, fixture$config, fixture$main_test)
   for (value in list(0, -1, Inf, NA_real_, "100", 1 + 1i)) {
     data <- valid
-    data$transformations$slope[1L] <- value
-    expect_error(check(data), "slope")
+    data$transformations$sd_ref[1L] <- value
+    expect_error(check(data), "sd_ref")
   }
   for (value in list(NA_real_, Inf, "500", 1 + 1i)) {
     data <- valid
-    data$transformations$intercept[1L] <- value
-    expect_error(check(data), "intercept")
+    data$transformations$m_ref[1L] <- value
+    expect_error(check(data), "m_ref")
   }
+  data <- valid
+  data$transformations$sd_ref[1L] <- 1e-310
+  expect_error(check(data), "nichtendliche Transformationskoeffizienten")
+  item <- which(valid$transformations$target == "item")[1L]
+  for (value in list(-0.2, 0, 1, Inf, NaN, "0.625", 1 + 1i)) {
+    data <- valid
+    data$transformations$response_probability[item] <- value
+    expect_error(check(data), "response_probability")
+  }
+  data <- valid
+  data$transformations$response_probability[1L] <- 0.625
+  expect_error(check(data), "nur fuer target = 'item'")
   data <- valid
   data$item_statistics$logit[] <- 1e308
   expect_error(check(data), "nichtendliche Berichtswerte")
@@ -147,6 +183,23 @@ test_that("affine coefficients and explanatory metadata are explicit and finite"
   expect_error(check(data), "definitions.*Zeichenketten")
 })
 
+test_that("legacy coefficient tables still require finite valid coefficients", {
+  fixture <- main_results_fixture()
+  valid <- fixture$data
+  valid$transformations <- main_test_transformation_coefficients(valid$transformations)
+  check <- function(data) validate_main_test_stats(data, fixture$config, fixture$main_test)
+  for (value in list(0, -1, Inf, NA_real_, "100", 1 + 1i)) {
+    data <- valid
+    data$transformations$slope[1L] <- value
+    expect_error(check(data), "slope")
+  }
+  for (value in list(NA_real_, Inf, "500", 1 + 1i)) {
+    data <- valid
+    data$transformations$intercept[1L] <- value
+    expect_error(check(data), "intercept")
+  }
+})
+
 test_that("input structure is strict and transformation purposes stay distinct", {
   fixture <- main_results_fixture()
   valid <- fixture$data
@@ -164,11 +217,19 @@ test_that("input structure is strict and transformation purposes stay distinct",
   data <- valid
   data$item_statistics$logit <- as.list(data$item_statistics$logit)
   expect_error(check(data), "eindimensionale Spalten")
+  data <- valid
+  data$transformations$m_ref <- NULL
+  expect_error(check(data), "entweder m_ref und sd_ref")
+  data <- valid
+  data$transformations$intercept <- 500
+  data$transformations$slope <- 100
+  expect_error(check(data), "entweder m_ref und sd_ref")
   before <- summarise_main_test_stats(valid, fixture$config, fixture$main_test)
   data <- valid
-  data$transformations$intercept[data$transformations$target == "person"] <- 1200
+  data$transformations$m_ref[data$transformations$target == "person"] <- 0.25
   fixture$config$scales$DL$cuts <- fixture$config$scales$DL$cuts + 100
   after <- summarise_main_test_stats(data, fixture$config, fixture$main_test)
+  expect_equal(after$transformations$intercept[after$transformations$target == "person"], c(475, 475))
   expect_identical(after$item_statistics, before$item_statistics)
   expect_identical(after$module_statistics, before$module_statistics)
 })

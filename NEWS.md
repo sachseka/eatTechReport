@@ -1,3 +1,10 @@
+# eatTechReport (development version)
+
+* Supply reference means and standard deviations in
+  `data$main_test_stats$transformations`. The package calculates the
+  corresponding affine coefficients and supports an optional Rasch response
+  probability for item placement. Existing coefficient tables remain valid.
+
 # eatTechReport 0.0.3
 
 * Use one input structure for complete reports. Remove `scope` and

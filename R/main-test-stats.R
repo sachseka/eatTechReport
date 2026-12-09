@@ -1,4 +1,4 @@
-# Final item statistics and explicitly supplied scale transformations. These
+# Final item statistics and scale transformations. These
 # inputs do not determine item selection or infer competence levels from PVs.
 validate_main_test_stats <- function(data, config, main_test) {
   validate_main_test_data(main_test, config)
@@ -8,9 +8,20 @@ validate_main_test_stats <- function(data, config, main_test) {
       anyDuplicated(names(data)) || !setequal(names(data), fields)) {
     fail("data$main_test_stats erwartet genau: item_statistics, transformations, definitions.")
   }
+  transform_names <- names(data$transformations)
+  transform_fields <- c("scale_id", "target", "source_label")
+  reference_fields <- c(transform_fields, "m_ref", "sd_ref",
+                        intersect("response_probability", transform_names))
+  coefficient_fields <- c(transform_fields, "intercept", "slope")
+  reference_input <- setequal(transform_names, reference_fields)
+  if (!reference_input && !setequal(transform_names, coefficient_fields)) {
+    fail(paste0("main_test_stats$transformations braucht scale_id, target und source_label ",
+                "sowie entweder m_ref und sd_ref (optional response_probability) ",
+                "oder intercept und slope."))
+  }
   table_fields <- list(
     item_statistics = c("item_id", "p_correct", "logit"),
-    transformations = c("scale_id", "target", "intercept", "slope", "source_label")
+    transformations = if (reference_input) reference_fields else coefficient_fields
   )
   for (name in names(table_fields)) {
     table <- data[[name]]
@@ -83,6 +94,28 @@ validate_main_test_stats <- function(data, config, main_test) {
   if (!setequal(keys, expected)) {
     fail("main_test_stats$transformations braucht person und item fuer jede verwendete Skala.")
   }
+  if (reference_input) {
+    numbers(transforms$m_ref, "main_test_stats$transformations$m_ref")
+    numbers(transforms$sd_ref, "main_test_stats$transformations$sd_ref")
+    if (any(transforms$sd_ref <= 0)) fail("main_test_stats$transformations$sd_ref muss positiv sein.")
+    probability <- transforms[["response_probability"]]
+    if (!is.null(probability)) {
+      supplied <- !is.na(probability)
+      valid_type <- (is.numeric(probability) && !is.complex(probability)) ||
+        (is.logical(probability) && !any(supplied))
+      if (!valid_type || any(is.nan(probability)) ||
+          any(probability[supplied] <= 0 | probability[supplied] >= 1)) {
+        fail("main_test_stats$transformations$response_probability braucht Werte groesser 0 und kleiner 1 oder NA.")
+      }
+      if (any(supplied & transforms$target != "item")) {
+        fail("main_test_stats$transformations$response_probability darf nur fuer target = 'item' angegeben werden.")
+      }
+    }
+    transforms <- main_test_transformation_coefficients(transforms)
+    if (any(!is.finite(transforms$intercept) | !is.finite(transforms$slope))) {
+      fail("m_ref und sd_ref erzeugen nichtendliche Transformationskoeffizienten.")
+    }
+  }
   numbers(transforms$intercept, "main_test_stats$transformations$intercept")
   numbers(transforms$slope, "main_test_stats$transformations$slope")
   if (any(transforms$slope <= 0)) fail("main_test_stats$transformations$slope muss positiv sein.")
@@ -91,6 +124,21 @@ validate_main_test_stats <- function(data, config, main_test) {
   scores <- transforms$intercept[item_transform] + transforms$slope[item_transform] * logits
   if (any(!is.finite(scores))) fail("Die gelieferte Itemtransformation erzeugt nichtendliche Berichtswerte.")
   invisible(TRUE)
+}
+
+main_test_transformation_coefficients <- function(transforms) {
+  transforms <- as.data.frame(transforms)
+  if ("m_ref" %in% names(transforms)) {
+    transforms$slope <- 100 / transforms$sd_ref
+    transforms$intercept <- 500 - transforms$slope * transforms$m_ref
+    probability <- transforms[["response_probability"]]
+    shifted <- which(!is.na(probability))
+    if (length(shifted)) {
+      transforms$intercept[shifted] <- transforms$intercept[shifted] +
+        transforms$slope[shifted] * stats::qlogis(probability[shifted])
+    }
+  }
+  transforms[c("scale_id", "target", "intercept", "slope", "source_label")]
 }
 
 summarise_main_test_stats <- function(data, config, main_test) {
@@ -103,7 +151,7 @@ summarise_main_test_stats <- function(data, config, main_test) {
   items$p_correct <- data$item_statistics$p_correct[stats_index]
   items$logit <- data$item_statistics$logit[stats_index]
   scale_ids <- unique(config$domains$scale_id[config$domains$scale_id %in% items$scale_id])
-  transforms <- as.data.frame(data$transformations)[c("scale_id", "target", "intercept", "slope", "source_label")]
+  transforms <- main_test_transformation_coefficients(data$transformations)
   transforms <- transforms[order(match(transforms$scale_id, scale_ids),
                                  match(transforms$target, c("person", "item"))), , drop = FALSE]
   item_transforms <- transforms[transforms$target == "item", , drop = FALSE]
@@ -145,12 +193,10 @@ example_main_test_stats <- function(config, main_test) {
                        logit = logits, stringsAsFactors = FALSE)
   item_scales <- config$domains$scale_id[match(items$domain_id, config$domains$domain_id)]
   scale_ids <- unique(config$domains$scale_id[config$domains$scale_id %in% item_scales])
-  # Match the report's Rasch item-location convention at p = .625, using the
-  # illustrative reference mean 0 and SD 1. Real coefficients remain supplied.
-  item_intercept <- 500 + 100 * stats::qlogis(0.625)
+  # Illustrate the Rasch item location at p = .625 on the reference scale.
   transforms <- do.call(rbind, lapply(scale_ids, function(id) {
-    data.frame(scale_id = id, target = c("person", "item"), intercept = c(500, item_intercept),
-               slope = c(100, 100),
+    data.frame(scale_id = id, target = c("person", "item"), m_ref = 0, sd_ref = 1,
+               response_probability = c(NA_real_, 0.625),
                source_label = "Synthetisches Rechenbeispiel; keine freigegebene Transformation",
                stringsAsFactors = FALSE)
   }))

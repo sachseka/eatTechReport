@@ -40,16 +40,22 @@ presentation order. An empty entry uses all items of the task.
 uses a list column for items piloted in multiple years. Optional
 \code{level_label} supplies the upstream competence-level assignment for each
 selected item and enables the corresponding figures.
-\code{data$main_test_stats} contains complete item statistics, explicitly
-supplied affine transformations for persons and items, and their definitions.
+\code{data$main_test_stats} contains complete item statistics, scale
+transformations and their definitions.
 Item statistics contain finite \code{logit} values and \code{p_correct} values
-between zero and one for every selected item. Each scale used by selected
-items requires one \code{person} and one \code{item} transformation, with finite
-\code{intercept}, positive finite \code{slope} and a nonempty \code{source_label}.
-The formula is \code{report_score = intercept + slope * logit}. The intercept
-is the report score at logit zero. The slope is the change in report
-points per one-logit increase. Item coefficients convert item difficulty;
-person coefficients document the reference metric.
+between zero and one for every selected item. Supply one \code{"person"} row
+and one \code{"item"} row in \code{transformations} per scale used by selected items.
+Each row has \code{scale_id}, \code{target}, a finite reference mean \code{m_ref},
+a positive finite reference standard deviation \code{sd_ref} and a nonempty
+\code{source_label}.
+The conversion uses \code{slope = 100 / sd_ref} and
+\code{intercept = 500 - slope * m_ref}. The optional column
+\code{response_probability} can specify a probability strictly between 0 and 1
+for an item row. This adds \code{slope * qlogis(response_probability)} to its
+intercept for dichotomous Rasch difficulties defined at 50 percent.
+Use \code{NA} for rows without a shift, including person rows.
+Existing tables with \code{intercept} and \code{slope} instead of reference inputs
+are also accepted.
 \code{data$sample} has one row per person with \code{person_id}, \code{land} and
 \code{class_id}. Optional \code{participation_status} defaults to \code{"usable"};
 alternatives are \code{"only_missing"} and \code{"technical_failure"}.

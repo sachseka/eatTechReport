@@ -29,7 +29,9 @@ Wave counts can overlap; module durations are not added to a test duration.
 When supplied, \code{main_test$item_levels} contains complete competence-level
 item counts for \code{selection} and \code{modules}, including zero-count levels.
 \code{main_test_stats} includes \code{item_statistics},
-\code{module_statistics}, \code{transformations} and \code{definitions}. Module summaries
+\code{module_statistics}, \code{transformations} and \code{definitions}.
+The returned \code{transformations} include the affine coefficients
+\code{intercept} and \code{slope}. Module summaries
 contain unweighted item means of \code{p_correct} and \code{logit}, and minimum and
 maximum item report scores calculated using the supplied item
 transformations. Person PV values are never transformed again.
