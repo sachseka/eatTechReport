@@ -389,9 +389,10 @@ input$data$main_test_stats <- list(
   transformations = data.frame(
     scale_id = "MO",
     target = c("person", "item"),  # je Skala eine Zeile pro Ziel
-    intercept = c(500, 500),  # Berichtswert bei Logit 0
-    slope = c(60, 50),  # zusätzliche Berichtspunkte je +1 Logit
-    source_label = "Illustrative Beispieltransformation"
+    m_ref = c(0.25, 0.25),  # Referenzmittelwert auf der Logitskala
+    sd_ref = c(1.25, 1.25),  # positive Referenzstandardabweichung
+    response_probability = c(NA_real_, 0.625),  # optional, nur für "item"
+    source_label = "Simulierte Referenzskalierung"
   ),
   definitions = list(
     p_correct = "Anteil vollständig richtiger Lösungen an den gültig bewerteten Antworten.",
@@ -403,15 +404,23 @@ input$data$main_test_stats <- list(
 
 - `item_statistics` enthält eine Zeile pro ausgewähltem Item. `p_correct` ist
   ein Anteil von 0 bis 1, `logit` kommt aus der dokumentierten Auswertung.
+- `transformations` enthält je verwendeter Skala eine Zeile für Personen und
+  eine für Items. Übernimm `m_ref` und `sd_ref` auf der Logitskala aus der
+  freigegebenen Skalierung. Halte die Quelle und ihren Stand in `source_label`
+  fest.
 - `definitions` beschreibt Erfolgskriterium und Nenner der Lösungshäufigkeit,
   Logit-Metrik und Auswertungsstichprobe.
 
-Übernimm für jede verwendete Skala die freigegebenen Koeffizienten für Personen
-und Items aus deiner Skalierung. Ein Item mit `logit = 0.40`, `intercept = 500`
-und `slope = 50` liegt auf der Berichtsskala bei `500 + 50 * 0.40 = 520`.
-Das Paket berechnet damit die Itemschwierigkeiten auf der Berichtsskala.
-Die Personenkoeffizienten dokumentieren im Bericht die Referenzwerte der
-Umrechnung. Die Personen-PVs lieferst du bereits auf der Berichtsskala.
+Das Paket berechnet `intercept` und `slope` aus den Referenzwerten. Auf der
+BISTA-Skala entspricht der Referenzmittelwert der Personen 500 Punkten, eine
+Referenzstandardabweichung entspricht 100 Punkten. Die Personen-PVs lieferst du
+bereits auf der Berichtsskala.
+
+Trag in der Itemzeile `response_probability = 0.625` ein, wenn die freigegebene
+Verortung bei 62,5 % Lösungswahrscheinlichkeit liegt und `logit` die Schwierigkeit
+am 50-%-Punkt eines dichotomen Rasch-Modells bezeichnet. Das Paket addiert dann
+`qlogis(0.625)` zum Itemlogit vor der Umrechnung. Mit `NA` oder ohne diese Spalte
+geht der gelieferte Logitwert direkt in die Umrechnung ein.
 
 ## Prüfen und ausgeben
 

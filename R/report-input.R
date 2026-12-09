@@ -28,16 +28,22 @@
 #'   uses a list column for items piloted in multiple years. Optional
 #'   `level_label` supplies the upstream competence-level assignment for each
 #'   selected item and enables the corresponding figures.
-#'   `data$main_test_stats` contains complete item statistics, explicitly
-#'   supplied affine transformations for persons and items, and their definitions.
+#'   `data$main_test_stats` contains complete item statistics, scale
+#'   transformations and their definitions.
 #'   Item statistics contain finite `logit` values and `p_correct` values
-#'   between zero and one for every selected item. Each scale used by selected
-#'   items requires one `person` and one `item` transformation, with finite
-#'   `intercept`, positive finite `slope` and a nonempty `source_label`.
-#'   The formula is `report_score = intercept + slope * logit`. The intercept
-#'   is the report score at logit zero. The slope is the change in report
-#'   points per one-logit increase. Item coefficients convert item difficulty;
-#'   person coefficients document the reference metric.
+#'   between zero and one for every selected item. Supply one `"person"` row
+#'   and one `"item"` row in `transformations` per scale used by selected items.
+#'   Each row has `scale_id`, `target`, a finite reference mean `m_ref`,
+#'   a positive finite reference standard deviation `sd_ref` and a nonempty
+#'   `source_label`.
+#'   The conversion uses `slope = 100 / sd_ref` and
+#'   `intercept = 500 - slope * m_ref`. The optional column
+#'   `response_probability` can specify a probability strictly between 0 and 1
+#'   for an item row. This adds `slope * qlogis(response_probability)` to its
+#'   intercept for dichotomous Rasch difficulties defined at 50 percent.
+#'   Use `NA` for rows without a shift, including person rows.
+#'   Existing tables with `intercept` and `slope` instead of reference inputs
+#'   are also accepted.
 #'   `data$sample` has one row per person with `person_id`, `land` and
 #'   `class_id`. Optional `participation_status` defaults to `"usable"`;
 #'   alternatives are `"only_missing"` and `"technical_failure"`.
@@ -92,7 +98,9 @@ validate_report_input <- function(input) {
 #'   When supplied, `main_test$item_levels` contains complete competence-level
 #'   item counts for `selection` and `modules`, including zero-count levels.
 #'   `main_test_stats` includes `item_statistics`,
-#'   `module_statistics`, `transformations` and `definitions`. Module summaries
+#'   `module_statistics`, `transformations` and `definitions`.
+#'   The returned `transformations` include the affine coefficients
+#'   `intercept` and `slope`. Module summaries
 #'   contain unweighted item means of `p_correct` and `logit`, and minimum and
 #'   maximum item report scores calculated using the supplied item
 #'   transformations. Person PV values are never transformed again.
